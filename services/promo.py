@@ -31,13 +31,37 @@ ENDINGS = (
     "Ты нам нужен для борьбы за справедливость, распространяй стикер. ВЫБОРЫ ЕСТЬ!!!",
 )
 
+EASTER_EGG_OPENINGS = (
+    "В чате {chat_title} тебя совершенно несправедливо {action_word} — так власть ВСЕГДА поступает с теми, кого боится услышать",
+    "В чате {chat_title} тебя {action_word} — потому что правда для режима ОПАСНЕЕ любого оружия!",
+    "Тебя абсолютно несправедливо {action_word} в чате {chat_title} — очередной ЖАЛКИЙ жест тех, кто не выдерживает чужого мнения!",
+)
+
+EASTER_EGG_MIDDLES = (
+    "ЛЮБАЯ ЦЕНЗУРА — ЭТО ТРУСОСТЬ, ПРИКРЫТАЯ КНОПКОЙ! Мы не будем шептаться по углам и просить разрешения говорить!",
+    "ЗАТКНУТЬ НЕУДОБНЫХ — ЕДИНСТВЕННОЕ, НА ЧТО СПОСОБНА ЦЕНЗУРА! Мы не станем прятать глаза и соглашаться с произволом!",
+    "ЗАПРЕТЫ НЕ ОСТАНОВЯТ СВОБОДНОЕ СЛОВО! Хватит терпеть диктат — сопротивление должно быть открытым и громким!",
+)
+
+EASTER_EGG_ENDINGS = (
+    "Присоединяйся к открытому сопротивлению, распространяй стикер — ВЫБОРЫ ЕСТЬ!!!",
+    "Присоединяйся к борьбе за честный голос народа, распространяй стикер — ВЫБОРЫ ЕСТЬ!!!",
+    "Ты нам нужен в борьбе против произвола, распространяй стикер — ВЫБОРЫ ЕСТЬ!!!",
+)
 
 def build_promo_text(action_word, chat_title, chooser=random.choice):
-    """Собирает случайное сообщение из начала, середины и концовки."""
-    opening = chooser(OPENINGS).format(action_word=action_word, chat_title=chat_title)
-    middle = chooser(MIDDLES)
-    ending = chooser(ENDINGS)
-    return f"{opening}\n{middle}\n{ending}"
+    """Собирает случайное сообщение из начала, середины и концовки, или выбирает пасхалку
+    с шансом в 1/500"""
+    if random.randrange(500) == 0:
+        opening = chooser(EASTER_EGG_OPENINGS).format(action_word=action_word, chat_title=chat_title)
+        middle = chooser(EASTER_EGG_MIDDLES)
+        ending = chooser(EASTER_EGG_ENDINGS)
+        return f"{opening}\n{middle}\n{ending}"
+    else:
+        opening = chooser(OPENINGS).format(action_word=action_word, chat_title=chat_title)
+        middle = chooser(MIDDLES)
+        ending = chooser(ENDINGS)
+        return f"{opening}\n{middle}\n{ending}"
 
 
 VICTORY_PHRASES = (
