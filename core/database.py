@@ -379,6 +379,57 @@ def get_user_stats(user_id, username):
     return mutes_count, bans_count, chats_data, reasons_data
 
 
+def get_user_punishments(user_id, username=None, recent_limit=10):
+    """Все наказания пользователя (муты и баны): счётчики, причины, последние записи.
+
+    Возвращает (mutes_count, bans_count, reasons, recent):
+    reasons — [(reason, mutes, bans, cnt)] по убыванию общего числа;
+    recent — [(action_type, chat_title, reason, duration, timestamp)]
+    от новых записей к старым.
+    """
+    where = "user_id = ?"
+    params = [user_id]
+    if username and username not in ('.', ' '):
+        where += " OR username = ?"
+        params.append(username)
+    conn = get_conn()
+    cursor = conn.cursor()
+
+    cursor.execute(f'''
+        SELECT
+            SUM(CASE WHEN action_type = 'mute' THEN 1 ELSE 0 END),
+            SUM(CASE WHEN action_type = 'ban' THEN 1 ELSE 0 END)
+        FROM actions
+        WHERE action_type IN ('mute', 'ban') AND ({where})
+    ''', params)
+    mutes_count, bans_count = cursor.fetchone()
+    mutes_count = mutes_count or 0
+    bans_count = bans_count or 0
+
+    cursor.execute(f'''
+        SELECT
+            reason,
+            SUM(CASE WHEN action_type = 'mute' THEN 1 ELSE 0 END) as mutes,
+            SUM(CASE WHEN action_type = 'ban' THEN 1 ELSE 0 END) as bans,
+            COUNT(*) as cnt
+        FROM actions
+        WHERE action_type IN ('mute', 'ban') AND ({where})
+        GROUP BY reason
+        ORDER BY cnt DESC, reason
+    ''', params)
+    reasons = cursor.fetchall()
+
+    cursor.execute(f'''
+        SELECT action_type, chat_title, reason, duration, timestamp FROM actions
+        WHERE action_type IN ('mute', 'ban') AND ({where})
+        ORDER BY id DESC
+        LIMIT ?
+    ''', params + [recent_limit])
+    recent = cursor.fetchall()
+
+    return mutes_count, bans_count, reasons, recent
+
+
 def get_global_top():
     """Получение глобального топа для администратора.
 

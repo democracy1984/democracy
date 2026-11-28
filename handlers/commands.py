@@ -1,12 +1,14 @@
-"""Хендлер команд: /stats, /top, /globaltop, /progress, /help, /chats, /stopspamming.
+"""Хендлер команд: /stats, /myactions, /top, /globaltop, /progress, /help, /chats, /stopspamming.
 
 /top в чате показывает топ этого чата, в ЛС — сводный топ по группам,
 где сам пользователь получал муты/баны; /top <название|ID> — статистика
-конкретного чата, /globaltop — общий топ.
+конкретного чата, /globaltop — общий топ. /myactions — история всех
+своих наказаний (муты и баны) со всеми причинами (только в ЛС).
 """
 
 import html
 from collections import defaultdict
+from datetime import datetime, timezone
 
 from telethon import events
 
@@ -21,6 +23,7 @@ from core.database import (
     get_chats_top,
     get_global_top,
     get_user_chat_ids,
+    get_user_punishments,
     get_user_stats,
     remove_pm_opt_out,
     save_pm_opt_out,
@@ -140,6 +143,19 @@ def format_reason_lines(top_reasons):
         f"{idx}. {reason} — {cnt} раз(а)"
         for idx, (reason, cnt) in enumerate(top_reasons, 1)
     ] or ["Нет данных о причинах"]
+
+
+def format_punishment_date(timestamp):
+    """Дата наказания из SQLite (UTC) в местном часовом поясе, ДД.ММ.ГГГГ."""
+    if not timestamp:
+        return "—"
+    try:
+        moment = datetime.fromisoformat(str(timestamp))
+    except ValueError:
+        return str(timestamp)[:10]
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone().strftime('%d.%m.%Y')
 
 
 async def send_rank(event, top_users, top_reasons, header, image_title):
@@ -278,7 +294,7 @@ async def handle_commands(event):
     arg = parts[1].strip() if len(parts) > 1 else ''
 
     if event.is_private:
-        if command not in ('/stats', '/top', '/globaltop', '/progress', '/help', '/chats', '/stopspamming'):
+        if command not in ('/stats', '/myactions', '/top', '/globaltop', '/progress', '/help', '/chats', '/stopspamming'):
             return
     else:
         if command not in ('/stats', '/top', '/globaltop'):
@@ -389,6 +405,48 @@ async def handle_commands(event):
             await client.send_file(event.chat_id, img_bio, reply_to=event.id)
             print(f"[+] {get_time_str()} Отправлена картинка /stats в публичный чат {event.chat_id}")
 
+    # --- КОМАНДА /myactions (ВСЕ НАКАЗАНИЯ - ТОЛЬКО В ЛС) ---
+    elif command == '/myactions' and event.is_private:
+        target_id = sender.id
+        target_username = getattr(sender, 'username', None)
+        mutes, bans, reasons, recent = get_user_punishments(target_id, target_username)
+        total = mutes + bans
+
+        if total == 0:
+            response = (
+                "<b>✅ Наказаний нет.</b>\n\n"
+                "В базе нет ни одного вашего мута или бана."
+            )
+        else:
+            reasons_lines = [
+                f"• <i>{html.escape(reason or 'Не указана')}</i> — <code>{cnt}</code> раз(а) "
+                f"(🔇 {mute_cnt} | 🚫 {ban_cnt})"
+                for reason, mute_cnt, ban_cnt, cnt in reasons
+            ]
+            recent_lines = []
+            for action_type, chat_title, reason, duration, timestamp in recent:
+                icon = "🔇" if action_type == "mute" else "🚫"
+                kind = "мут" if action_type == "mute" else "бан"
+                if action_type == "mute" and duration:
+                    kind += f" ({html.escape(duration)})"
+                recent_lines.append(
+                    f"{format_punishment_date(timestamp)} — "
+                    f"{html.escape(chat_title or 'Неизвестный чат')}: "
+                    f"{icon} {kind} — <i>{html.escape(reason or 'Не указана')}</i>"
+                )
+            response = (
+                f"<b>📊 Ваши наказания: <code>{total}</code></b>\n"
+                f"🔇 Мутов: <code>{mutes}</code> | 🚫 Банов: <code>{bans}</code>\n\n"
+                f"<b>📋 Все причины:</b>\n"
+                f"<blockquote>{chr(10).join(reasons_lines)}</blockquote>"
+            )
+            if recent_lines:
+                response += (
+                    f"\n\n<b>🕓 Последние наказания:</b>\n"
+                    f"<blockquote expandable>{chr(10).join(recent_lines)}</blockquote>"
+                )
+        await event.reply(response, parse_mode='html')
+
     # --- КОМАНДА /progress (ДОСТИЖЕНИЯ - ТОЛЬКО В ЛС) ---
     elif command == '/progress' and event.is_private:
         target_id = sender.id
@@ -413,6 +471,7 @@ async def handle_commands(event):
         response = (
             f"<b>ℹ️ Доступные команды:</b>\n\n"
             f"📊 <code>/stats</code> — Посмотреть свою статистику нарушений\n"
+            f"🚫 <code>/myactions</code> — Все ваши наказания (муты и баны) и их причины (только в ЛС)\n"
             f"🏆 <code>/top</code> — В чате: топ этого чата. В ЛС: топ по группам, где вас наказывали\n"
             f"🔎 <code>/top &lt;название|ID&gt;</code> — Статистика конкретного чата\n"
             f"🌍 <code>/globaltop</code> — Общий топ-15 нарушителей по всем чатам\n"
