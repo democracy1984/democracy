@@ -132,6 +132,34 @@ def test_english_unmute():
     assert parsed["victim_name"] == "User"
 
 
+def test_slang_russian_mute():
+    text = (
+        "псех, узбагойся! Флуд запрещён настройками группы.\n\n"
+        "Посиди немного в тишине, подумай."
+    )
+    parsed = parse_moderation_message(Message(text))
+    assert parsed == {
+        "action_type": "mute",
+        "user_id": None,
+        "username": None,
+        "victim_name": "псех",
+        "duration": "немного",
+        "reason": "Флуд",
+    }
+
+
+def test_slang_russian_mute_with_entity():
+    text = (
+        "псех, узбагойся! Флуд запрещён настройками группы.\n\n"
+        "Посиди немного в тишине, подумай."
+    )
+    parsed = parse_moderation_message(Message(text, [mention_entity(text, "псех", 321)]))
+    assert parsed["action_type"] == "mute"
+    assert parsed["user_id"] == 321
+    assert parsed["victim_name"] == "псех"
+    assert parsed["reason"] == "Флуд"
+
+
 def test_negations_are_ignored():
     texts = [
         "@user [7973635085] sbannato.",

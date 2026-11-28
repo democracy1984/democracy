@@ -65,7 +65,7 @@ def parse_moderation_message(message):
         ]):
             return None
 
-        if any(w in text_lower for w in ["shhh", "quiet now", "помолчи", "заглушен", "мутирован", "тссс", "лишается права слова"]):
+        if any(w in text_lower for w in ["shhh", "quiet now", "помолчи", "заглушен", "мутирован", "тссс", "лишается права слова", "узбагойся", "посиди немного в тишине"]):
             action_type = "mute"
         elif re.search(r'\b(?:mutat[oaie]|silenziato|silenziata)\b', text_lower):
             # GroupHelp (итальянский): «@user [id] mutato.»
@@ -79,6 +79,13 @@ def parse_moderation_message(message):
             return None
 
     reason_match = re.search(r'(?:Reason|Причина|Motivo|Causa):\s*(.*)', text, re.DOTALL | re.IGNORECASE)
+    if not reason_match:
+        # Шуточный русский мут: «Флуд запрещён настройками группы.»
+        reason_match = re.search(
+            r'([^\s,.!?]+)\s+запрещ[её]н[оа]?\s+настройками группы',
+            text,
+            re.IGNORECASE,
+        )
     if reason_match:
         reason = reason_match.group(1).strip().strip('"')
 
@@ -137,6 +144,12 @@ def parse_moderation_message(message):
                 if prefix and not victim_name:
                     victim_name = prefix
 
+    # Шуточный русский мут: «псех, узбагойся! Флуд запрещён настройками группы.»
+    if not victim_name:
+        slang_mute = re.match(r'^\s*([^,\n]{1,64}?)\s*,\s*узбагойся\b', text, re.IGNORECASE)
+        if slang_mute:
+            victim_name = slang_mute.group(1).strip()
+
     # MissRose: «Fine, реля <3 can speak again.»
     if not victim_name and action_type == "unmute":
         unmute_name = re.search(
@@ -172,7 +185,12 @@ def parse_moderation_message(message):
         if match_dur:
             duration = match_dur.group(1).strip()
         else:
-            duration = "indefinitely"
+            slang_dur = re.search(
+                r'посиди\s+(немного|недолго|чуть-чуть|чуть чуть)',
+                text,
+                re.IGNORECASE,
+            )
+            duration = slang_dur.group(1) if slang_dur else "indefinitely"
 
     return {
         'action_type': action_type,
