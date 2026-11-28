@@ -31,6 +31,41 @@ def test_help_lists_new_commands():
     text = ev.replies[-1]
     assert "/setbg" in text
     assert "/globaltop" in text
+    assert "/myactions" in text
+
+
+def test_myactions_private_lists_all_reasons(db):
+    db.save_batch_actions([
+        (A, "Chat A", UID, None, "Me", "mute", "1h", "flood"),
+        (A, "Chat A", UID, None, "Me", "ban", "permanent", "spam"),
+        (B, "Chat B", UID, None, "Me", "ban", "permanent", "ads"),
+        (B, "Chat B", UID, None, "Me", "ban", "permanent", "flood"),
+        (C, "Chat C", UID, None, "Me", "ban", "permanent", "rude"),
+    ])
+    ev = FakeEvent("/myactions", sender=make_user(UID, "Me"))
+    asyncio.run(cmd.handle_commands(ev))
+
+    text = ev.replies[-1]
+    assert "Ваши наказания: <code>5</code>" in text
+    assert "Мутов: <code>1</code>" in text
+    assert "Банов: <code>4</code>" in text
+    for reason in ("flood", "spam", "ads", "rude"):
+        assert reason in text
+    assert "Все причины" in text
+    assert "мут (1h)" in text
+    assert "Chat C" in text
+
+
+def test_myactions_without_punishments(db):
+    ev = FakeEvent("/myactions", sender=make_user(UID, "Me"))
+    asyncio.run(cmd.handle_commands(ev))
+    assert "Наказаний нет" in ev.replies[-1]
+
+
+def test_myactions_group_is_silent():
+    ev = FakeEvent("/myactions", private=False, chat_id=A, chat_title="Chat A")
+    asyncio.run(cmd.handle_commands(ev))
+    assert ev.replies == []
 
 
 def test_top_private_uses_groups_where_user_was_punished(monkeypatch, db):

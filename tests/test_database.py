@@ -6,6 +6,7 @@ from core.database import (
     get_global_top,
     get_user_actions_total,
     get_user_chat_ids,
+    get_user_punishments,
     get_user_stats,
 )
 
@@ -47,6 +48,43 @@ def test_stats_and_tops(db):
     only_a_users, only_a_reasons = get_chats_top([A])
     assert {row[1] for row in only_a_users} == {"User One", "User Two"}
     assert {reason for reason, _ in only_a_reasons} == {"spam", "flood"}
+
+
+def test_user_punishments(db):
+    db.save_batch_actions([
+        (A, "Chat A", 7, None, "User", "mute", "1h", "mute-only"),
+        (A, "Chat A", 7, None, "User", "ban", "permanent", "spam"),
+        (B, "Chat B", 7, None, "User", "ban", "permanent", "ads"),
+        (B, "Chat B", 7, None, "User", "ban", "permanent", "flood"),
+        (A, "Chat A", 7, None, "User", "ban", "permanent", "rude"),
+        (B, "Chat B", 7, None, "User", "mute", "2h", "spam"),
+    ])
+
+    mutes, bans, reasons, recent = get_user_punishments(7, None)
+    assert (mutes, bans) == (2, 4)
+    assert dict((reason, (m, b, cnt)) for reason, m, b, cnt in reasons) == {
+        "spam": (1, 1, 2),
+        "mute-only": (1, 0, 1),
+        "ads": (0, 1, 1),
+        "flood": (0, 1, 1),
+        "rude": (0, 1, 1),
+    }
+    assert [(row[0], row[2]) for row in recent] == [
+        ("mute", "spam"),
+        ("ban", "rude"),
+        ("ban", "flood"),
+        ("ban", "ads"),
+        ("ban", "spam"),
+        ("mute", "mute-only"),
+    ]
+
+    mutes, bans, _, recent = get_user_punishments(7, None, recent_limit=2)
+    assert (mutes, bans) == (2, 4) and len(recent) == 2
+
+    db.save_action(B, "Chat B", None, "old_nick", "User", "ban", "permanent", "legacy")
+    mutes, bans, reasons, _ = get_user_punishments(999, "old_nick")
+    assert (mutes, bans) == (0, 1)
+    assert dict((reason, cnt) for reason, _, _, cnt in reasons) == {"legacy": 1}
 
 
 def test_user_chat_ids(db):
