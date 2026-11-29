@@ -38,8 +38,8 @@ def test_unmute_sends_victory_and_does_not_save(monkeypatch, db):
     monkeypatch.setattr(moderation.asyncio, "sleep", no_sleep)
 
     text = (
-        "Пользователь fraudleaker (https://t.me/fraudleak) (id 8363960791) "
-        "был размучен администратором Krass Fyrrsel (id 1005328899)"
+        "Пользователь user (https://t.me/example_user) (id 123456789) "
+        "был размучен администратором Moderator (id 1000000001)"
     )
     asyncio.run(moderation.handle_moderation_message(Event(text)))
 
@@ -65,7 +65,7 @@ def test_unmute_miss_rose(monkeypatch, db):
     monkeypatch.setattr(moderation, "ALLOWED_MODS", [609517172])  # MissRose
 
     asyncio.run(moderation.handle_moderation_message(
-        Event("Fine, реля <3 can speak again.", sender_id=609517172)
+        Event("Fine, user <3 can speak again.", sender_id=609517172)
     ))
 
     assert len(sent) == 1

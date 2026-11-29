@@ -71,6 +71,7 @@ def init_db():
             action_type TEXT,
             duration TEXT,
             reason TEXT,
+            message_id INTEGER,
             timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     ''')
@@ -94,8 +95,18 @@ def init_db():
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_actions_user_id ON actions (user_id)')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_actions_chat_id ON actions (chat_id)')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_actions_action_type ON actions (action_type)')
+    # Миграция старых БД: колонки message_id раньше не было
+    columns = {row[1] for row in cursor.execute("PRAGMA table_info(actions)")}
+    if "message_id" not in columns:
+        cursor.execute("ALTER TABLE actions ADD COLUMN message_id INTEGER")
     conn.commit()
     migrate_legacy_chat_ids()
+    cursor.execute('''
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_actions_chat_message
+        ON actions (chat_id, message_id)
+        WHERE message_id IS NOT NULL
+    ''')
+    conn.commit()
     _secure_db_files()
 
 
@@ -186,14 +197,21 @@ def check_db_empty():
     return count == 0
 
 
-def save_action(chat_id, chat_title, user_id, username, victim_name, action_type, duration, reason):
-    """Сохранение одного события в БД."""
+def save_action(chat_id, chat_title, user_id, username, victim_name, action_type, duration, reason, message_id=None, timestamp=None):
+    """Сохранение одного события в БД.
+
+    message_id — ID сообщения бота в чате: повторная запись того же
+    сообщения игнорируется (защита от дублей при /parse). timestamp —
+    время события; по умолчанию текущее время.
+    """
     conn = get_conn()
-    conn.execute('''
-        INSERT INTO actions (chat_id, chat_title, user_id, username, victim_name, action_type, duration, reason)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ''', (chat_id, chat_title, user_id, username, victim_name, action_type, duration, reason))
+    cursor = conn.execute('''
+        INSERT OR IGNORE INTO actions
+            (chat_id, chat_title, user_id, username, victim_name, action_type, duration, reason, message_id, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))
+    ''', (chat_id, chat_title, user_id, username, victim_name, action_type, duration, reason, message_id, timestamp))
     conn.commit()
+    return cursor.rowcount
 
 
 def update_chat_title(chat_id, new_title):
@@ -204,15 +222,31 @@ def update_chat_title(chat_id, new_title):
 
 
 def save_batch_actions(actions_list):
-    """Массовое сохранение событий (используется при автоматическом скрапинге)."""
+    """Массовое сохранение событий (скрапер и /parse).
+
+    Строка — 8 полей (без message_id и времени), 9 (с message_id) или
+    10 (с message_id и временем). Повторный message_id в том же чате
+    игнорируется. Возвращает число реально добавленных записей.
+    """
     if not actions_list:
-        return
+        return 0
+    rows = []
+    for row in actions_list:
+        row = tuple(row)
+        if len(row) == 8:
+            row = row + (None, None)
+        elif len(row) == 9:
+            row = row + (None,)
+        rows.append(row)
     conn = get_conn()
+    before = conn.total_changes
     conn.executemany('''
-        INSERT INTO actions (chat_id, chat_title, user_id, username, victim_name, action_type, duration, reason)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ''', actions_list)
+        INSERT OR IGNORE INTO actions
+            (chat_id, chat_title, user_id, username, victim_name, action_type, duration, reason, message_id, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))
+    ''', rows)
     conn.commit()
+    return conn.total_changes - before
 
 
 def _junk_name(name):
@@ -377,6 +411,57 @@ def get_user_stats(user_id, username):
     reasons_data = cursor.fetchall()
 
     return mutes_count, bans_count, chats_data, reasons_data
+
+
+def claim_legacy_action(chat_id, action_type, user_id, username, victim_name,
+                        duration, reason, message_id):
+    """Привязывает message_id к уже сохранённой записи без него.
+
+    Нужно для /parse: до появления message_id наказания сохранялись без ID.
+    Если сообщение уже есть — True; если нашли подходящую старую запись
+    (чат, тип, пользователь, срок, причина) — привязываем ID и тоже True.
+    """
+    where = ["chat_id = ?", "message_id IS NULL", "action_type = ?"]
+    params = [chat_id, action_type]
+
+    user_clauses = []
+    user_params = []
+    if user_id is not None:
+        user_clauses.append("user_id = ?")
+        user_params.append(user_id)
+    if username:
+        user_clauses.append("username = ?")
+        user_params.append(username)
+    if victim_name and victim_name != "Неизвестный" and not _junk_name(victim_name):
+        user_clauses.append("(user_id IS NULL AND username IS NULL AND victim_name = ?)")
+        user_params.append(victim_name)
+    if not user_clauses:
+        return False
+
+    where.append("(" + " OR ".join(user_clauses) + ")")
+    params.extend(user_params)
+    where.append("COALESCE(duration, '') = ?")
+    params.append(duration or '')
+    where.append("COALESCE(reason, '') = ?")
+    params.append(reason or '')
+
+    conn = get_conn()
+    # Сообщение уже сохранено (например, live-мониторингом) — второй раз не пишем
+    if conn.execute(
+        "SELECT 1 FROM actions WHERE chat_id = ? AND message_id = ? LIMIT 1",
+        (chat_id, message_id),
+    ).fetchone():
+        return True
+
+    row = conn.execute(
+        f"SELECT id FROM actions WHERE {' AND '.join(where)} ORDER BY id LIMIT 1",
+        params,
+    ).fetchone()
+    if not row:
+        return False
+    conn.execute("UPDATE actions SET message_id = ? WHERE id = ?", (message_id, row[0]))
+    conn.commit()
+    return True
 
 
 def get_user_punishments(user_id, username=None, recent_limit=10):

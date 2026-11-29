@@ -1,7 +1,7 @@
 """Мелкие общие хелперы: время и кулдаун пользователей."""
 
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 from config import USER_COOLDOWN_SECONDS
 
@@ -35,3 +35,12 @@ def check_and_update_cooldown(user_key, cooldown=USER_COOLDOWN_SECONDS):
 def get_time_str():
     """Возвращает текущую метку времени в формате [ГГГГ-ММ-ДД ЧЧ:ММ:СС]."""
     return f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]"
+
+
+def db_timestamp(moment):
+    """Время сообщения Telegram → строка UTC для SQLite (или None)."""
+    if not moment:
+        return None
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(timezone.utc).replace(tzinfo=None)
+    return moment.strftime('%Y-%m-%d %H:%M:%S')

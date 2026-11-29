@@ -6,18 +6,20 @@
 своих наказаний (муты и баны) со всеми причинами (только в ЛС).
 """
 
+import asyncio
 import html
 from collections import defaultdict
 from datetime import datetime, timezone
 
-from telethon import events
+from telethon import errors, events
 
 from core import state
 from services.achievements import ACHIEVEMENTS
 from services.backgrounds import resolve_stats_bg
 from core.client import client
-from config import USER_COOLDOWN_SECONDS, STATS_BG_MIN_ACTIONS
+from config import ALLOWED_MODS, USER_COOLDOWN_SECONDS, STATS_BG_MIN_ACTIONS
 from core.database import (
+    claim_legacy_action,
     get_chat_stats,
     get_chats_summary,
     get_chats_top,
@@ -26,10 +28,12 @@ from core.database import (
     get_user_punishments,
     get_user_stats,
     remove_pm_opt_out,
+    save_batch_actions,
     save_pm_opt_out,
 )
-from core.helpers import check_and_update_cooldown, get_time_str
+from core.helpers import check_and_update_cooldown, db_timestamp, get_time_str
 from services.identity import build_display_name, sync_target_identity
+from services.parsing import parse_moderation_message
 from services.rendering import render_telegram_bubble
 
 
@@ -127,6 +131,110 @@ def match_chat(chats, query):
         if needle in (chat['title'] or '').casefold()
         or (chat.get('username') and needle == chat['username'].casefold())
     ]
+
+
+async def resolve_parse_chat(event, arg):
+    """Чат для /parse: текущий в группе или найденный по названию/ID в ЛС."""
+    if not event.is_private:
+        entity = getattr(event, 'chat', None)
+        if entity is None:
+            entity = await event.get_chat()
+        title = getattr(entity, 'title', None) or f"Чат {event.chat_id}"
+        return entity, event.chat_id, title
+
+    if not arg:
+        await event.reply(
+            "🔁 <b>Использование:</b> <code>/parse &lt;название|ID&gt;</code>\n"
+            "В группе команда перечитывает историю этого чата.",
+            parse_mode='html',
+        )
+        return None
+
+    chats = merge_chat_stats(await get_account_chats(), get_chats_summary())
+    matches = match_chat(chats, arg)
+    if not matches:
+        await event.reply(f"❌ Чат «{html.escape(arg)}» не найден.", parse_mode='html')
+        return None
+    if len(matches) > 1:
+        lines = [
+            f"• <b>{html.escape(chat['title'])}</b> — <code>{chat['id']}</code>"
+            for chat in matches[:10]
+        ]
+        await event.reply(
+            "🔎 Найдено несколько чатов, уточни название или ID:\n\n" + "\n".join(lines),
+            parse_mode='html',
+        )
+        return None
+
+    chat = matches[0]
+    try:
+        entity = await client.get_entity(chat['id'])
+    except Exception as e:
+        print(f"[-] /parse: не удалось получить чат {chat['id']}: {e}")
+        await event.reply(
+            f"❌ Не удалось получить доступ к чату «{html.escape(chat['title'])}».",
+            parse_mode='html',
+        )
+        return None
+    return entity, chat['id'], chat['title']
+
+
+async def parse_chat_history(event, entity, chat_id, chat_title):
+    """Перечитывает историю чата от ботов-модераторов и добавляет новое в БД."""
+    await event.reply(
+        f"🔎 <b>Парсинг истории чата</b> «{html.escape(chat_title)}»…\n"
+        "Это может занять время.",
+        parse_mode='html',
+    )
+
+    found = 0
+    added = 0
+    errors_count = 0
+    batch = []
+
+    for mod_id in ALLOWED_MODS:
+        try:
+            async for message in client.iter_messages(entity, from_user=mod_id, limit=None):
+                parsed = parse_moderation_message(message)
+                if not parsed or parsed['action_type'] not in ('mute', 'ban'):
+                    continue
+                found += 1
+                if claim_legacy_action(
+                    chat_id, parsed['action_type'],
+                    parsed['user_id'], parsed['username'], parsed['victim_name'],
+                    parsed['duration'], parsed['reason'], message.id,
+                ):
+                    continue
+                batch.append((
+                    chat_id, chat_title,
+                    parsed['user_id'], parsed['username'], parsed['victim_name'],
+                    parsed['action_type'], parsed['duration'], parsed['reason'],
+                    message.id, db_timestamp(getattr(message, 'date', None)),
+                ))
+                if len(batch) >= 100:
+                    added += save_batch_actions(batch)
+                    batch = []
+        except errors.FloodWaitError as e:
+            errors_count += 1
+            print(f"[-] /parse: FloodWait {e.seconds} сек. (чат {chat_id}, бот {mod_id})")
+            await asyncio.sleep(e.seconds)
+        except Exception as e:
+            errors_count += 1
+            print(f"[-] /parse: ошибка в чате {chat_id} (бот {mod_id}): {e}")
+
+    if batch:
+        added += save_batch_actions(batch)
+
+    response = (
+        f"✅ <b>Парсинг завершён:</b> «{html.escape(chat_title)}»\n"
+        f"Найдено наказаний: <code>{found}</code>\n"
+        f"Добавлено новых: <code>{added}</code>\n"
+        f"Пропущено дублей: <code>{found - added}</code>"
+    )
+    if errors_count:
+        response += f"\n⚠️ Ошибок/FloodWait: <code>{errors_count}</code>"
+    await event.reply(response, parse_mode='html')
+    print(f"[+] {get_time_str()} /parse в чате {chat_id}: найдено {found}, добавлено {added}")
 
 
 def format_top_user_lines(top_users):
@@ -294,14 +402,18 @@ async def handle_commands(event):
     arg = parts[1].strip() if len(parts) > 1 else ''
 
     if event.is_private:
-        if command not in ('/stats', '/myactions', '/top', '/globaltop', '/progress', '/help', '/chats', '/stopspamming'):
+        if command not in ('/stats', '/myactions', '/parse', '/top', '/globaltop', '/progress', '/help', '/chats', '/stopspamming'):
             return
     else:
-        if command not in ('/stats', '/top', '/globaltop'):
+        if command not in ('/stats', '/parse', '/top', '/globaltop'):
             return
 
     sender = await event.get_sender()
     if not sender:
+        return
+
+    # /parse тяжёлая и меняет БД — только владелец аккаунта
+    if command == '/parse' and not getattr(sender, 'is_self', False):
         return
 
     user_key = f"id_{sender.id}"
@@ -309,8 +421,14 @@ async def handle_commands(event):
         print(f"[*] Пропуск команды от пользователя {user_key} (кулдаун {USER_COOLDOWN_SECONDS} сек)")
         return
 
+    # --- КОМАНДА /parse (ПЕРЕПАРСИНГ ИСТОРИИ ЧАТА) ---
+    if command == '/parse':
+        resolved = await resolve_parse_chat(event, arg)
+        if resolved is not None:
+            await parse_chat_history(event, *resolved)
+
     # --- КОМАНДЫ /top и /globaltop ---
-    if command == '/globaltop':
+    elif command == '/globaltop':
         await send_global_top(event)
     elif command == '/top':
         if arg:
@@ -475,6 +593,7 @@ async def handle_commands(event):
             f"🏆 <code>/top</code> — В чате: топ этого чата. В ЛС: топ по группам, где вас наказывали\n"
             f"🔎 <code>/top &lt;название|ID&gt;</code> — Статистика конкретного чата\n"
             f"🌍 <code>/globaltop</code> — Общий топ-15 нарушителей по всем чатам\n"
+            f"🔁 <code>/parse</code> — В чате: перечитать историю этого чата. В ЛС: <code>/parse &lt;название|ID&gt;</code>\n"
             f"⭐ <code>/progress</code> — Ваши достижения\n"
             f"🎨 <code>/setbg</code> — Свой GIF-фон для /stats (после {STATS_BG_MIN_ACTIONS} мутов+банов, только в ЛС)\n"
             f"🗑 <code>/setbg off</code> — Убрать свой фон\n"

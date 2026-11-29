@@ -87,6 +87,79 @@ def test_user_punishments(db):
     assert dict((reason, cnt) for reason, _, _, cnt in reasons) == {"legacy": 1}
 
 
+def test_message_id_deduplication(db):
+    row = (A, "Chat A", 1, None, "User", "ban", "permanent", "spam", 777)
+    assert db.save_batch_actions([row]) == 1
+    assert db.save_batch_actions([row]) == 0
+    assert db.get_conn().execute("SELECT COUNT(*) FROM actions").fetchone()[0] == 1
+
+    args = (A, "Chat A", 2, None, "User", "mute", "1h", "x")
+    assert db.save_action(*args, message_id=778) == 1
+    assert db.save_action(*args, message_id=778) == 0
+    assert db.get_conn().execute("SELECT COUNT(*) FROM actions").fetchone()[0] == 2
+
+
+def test_claim_legacy_action(db):
+    db.save_action(A, "Chat A", 5, "nick", "User", "ban", "permanent", "spam")
+    assert db.claim_legacy_action(A, "ban", 5, "nick", "User", "permanent", "spam", 99) is True
+    assert db.get_conn().execute("SELECT message_id FROM actions").fetchone()[0] == 99
+    assert db.claim_legacy_action(A, "ban", 5, "nick", "User", "permanent", "spam", 100) is False
+
+    db.save_action(A, "Chat A", None, None, "Иван", "ban", "permanent", "спам")
+    assert db.claim_legacy_action(A, "ban", None, None, "Иван", "permanent", "спам", 100) is True
+
+
+def test_claim_legacy_action_does_not_duplicate_message_id(db):
+    db.save_action(A, "Chat A", 5, None, "User", "ban", "permanent", "spam", message_id=99)
+    db.save_action(A, "Chat A", 5, None, "User", "ban", "permanent", "spam")
+    assert db.claim_legacy_action(A, "ban", 5, None, "User", "permanent", "spam", 99) is True
+    left = db.get_conn().execute(
+        "SELECT COUNT(*) FROM actions WHERE message_id IS NULL"
+    ).fetchone()[0]
+    assert left == 1
+
+
+def test_save_action_timestamp(db):
+    db.save_action(
+        A, "Chat A", 3, None, "User", "ban", "permanent", "x",
+        message_id=1, timestamp="2026-11-28 19:15:08",
+    )
+    row = db.get_conn().execute("SELECT timestamp FROM actions").fetchone()
+    assert row[0] == "2026-11-28 19:15:08"
+
+
+def test_init_db_migrates_message_id(tmp_path, monkeypatch):
+    import sqlite3
+
+    import core.database as database
+
+    database.close_db()
+    path = tmp_path / "legacy.db"
+    conn = sqlite3.connect(path)
+    conn.execute('''
+        CREATE TABLE actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            chat_id INTEGER,
+            chat_title TEXT,
+            user_id INTEGER,
+            username TEXT,
+            victim_name TEXT,
+            action_type TEXT,
+            duration TEXT,
+            reason TEXT,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(database, "DB_PATH", str(path))
+    database.init_db()
+    columns = {row[1] for row in database.get_conn().execute("PRAGMA table_info(actions)")}
+    assert "message_id" in columns
+    database.close_db()
+
+
 def test_user_chat_ids(db):
     db.save_batch_actions([
         (A, "Chat A", 10, None, "User", "mute", "1h", "x"),

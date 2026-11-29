@@ -1,6 +1,7 @@
 import asyncio
 import io
 import os
+from datetime import datetime, timezone
 
 from PIL import Image
 
@@ -32,6 +33,123 @@ def test_help_lists_new_commands():
     assert "/setbg" in text
     assert "/globaltop" in text
     assert "/myactions" in text
+    assert "/parse" in text
+
+
+BOT = 900
+
+
+class HistoryMessage:
+    def __init__(self, mid, text, sender_id=BOT, date=None):
+        self.id = mid
+        self.message = text
+        self.entities = []
+        self.sender_id = sender_id
+        self.date = date or datetime(2026, 11, 28, 19, 15, tzinfo=timezone.utc)
+
+
+def test_parse_private_requires_chat():
+    ev = FakeEvent("/parse")
+    asyncio.run(cmd.handle_commands(ev))
+    assert "Использование" in ev.replies[-1]
+
+
+def test_parse_group_imports_and_skips_duplicates(monkeypatch, db):
+    text = "Пользователь Иван (id 12345) был забанен. Причина: спам"
+    history = [HistoryMessage(42, text)]
+    monkeypatch.setattr(cmd, "ALLOWED_MODS", [BOT])
+    monkeypatch.setattr(cmd, "check_and_update_cooldown", lambda key: False)
+
+    async def fake_iter_messages(entity, from_user=None, limit=None):
+        for msg in history:
+            if from_user is None or msg.sender_id == from_user:
+                yield msg
+
+    monkeypatch.setattr(cmd.client, "iter_messages", fake_iter_messages)
+
+    ev = FakeEvent("/parse", private=False, chat_id=A, chat_title="Chat A")
+    asyncio.run(cmd.handle_commands(ev))
+    assert "Парсинг истории" in ev.replies[0]
+    assert "Добавлено новых: <code>1</code>" in ev.replies[-1]
+
+    row = db.get_conn().execute(
+        "SELECT chat_id, message_id, user_id, action_type, reason, timestamp FROM actions"
+    ).fetchone()
+    assert row == (A, 42, 12345, "ban", "спам", "2026-11-28 19:15:00")
+
+    ev2 = FakeEvent("/parse", private=False, chat_id=A, chat_title="Chat A")
+    asyncio.run(cmd.handle_commands(ev2))
+    assert "Добавлено новых: <code>0</code>" in ev2.replies[-1]
+    assert "Пропущено дублей: <code>1</code>" in ev2.replies[-1]
+    assert db.get_conn().execute("SELECT COUNT(*) FROM actions").fetchone()[0] == 1
+
+
+def test_parse_backfills_legacy_rows(monkeypatch, db):
+    text = "Пользователь Иван (id 12345) был забанен. Причина: спам"
+    db.save_action(A, "Chat A", 12345, None, "Иван", "ban", "permanent", "спам")
+    history = [HistoryMessage(42, text)]
+    monkeypatch.setattr(cmd, "ALLOWED_MODS", [BOT])
+    monkeypatch.setattr(cmd, "check_and_update_cooldown", lambda key: False)
+
+    async def fake_iter_messages(entity, from_user=None, limit=None):
+        for msg in history:
+            if from_user is None or msg.sender_id == from_user:
+                yield msg
+
+    monkeypatch.setattr(cmd.client, "iter_messages", fake_iter_messages)
+
+    ev = FakeEvent("/parse", private=False, chat_id=A, chat_title="Chat A")
+    asyncio.run(cmd.handle_commands(ev))
+    assert "Добавлено новых: <code>0</code>" in ev.replies[-1]
+    assert "Пропущено дублей: <code>1</code>" in ev.replies[-1]
+
+    row = db.get_conn().execute("SELECT message_id FROM actions").fetchone()
+    assert row[0] == 42
+    assert db.get_conn().execute("SELECT COUNT(*) FROM actions").fetchone()[0] == 1
+
+
+def test_parse_private_by_chat_name(monkeypatch, db):
+    text = "Пользователь Иван (id 12345) был забанен. Причина: спам"
+    history = [HistoryMessage(42, text)]
+    monkeypatch.setattr(cmd, "ALLOWED_MODS", [BOT])
+
+    async def fake_chats():
+        return [{"id": A, "title": "Chat A", "username": None}]
+
+    async def fake_get_entity(chat_id):
+        return object()
+
+    async def fake_iter_messages(entity, from_user=None, limit=None):
+        for msg in history:
+            if from_user is None or msg.sender_id == from_user:
+                yield msg
+
+    monkeypatch.setattr(cmd, "get_account_chats", fake_chats)
+    monkeypatch.setattr(cmd, "get_chats_summary", lambda: [])
+    monkeypatch.setattr(cmd.client, "get_entity", fake_get_entity)
+    monkeypatch.setattr(cmd.client, "iter_messages", fake_iter_messages)
+
+    ev = FakeEvent("/parse Chat A")
+    asyncio.run(cmd.handle_commands(ev))
+    assert "Добавлено новых: <code>1</code>" in ev.replies[-1]
+    assert db.get_conn().execute("SELECT COUNT(*) FROM actions").fetchone()[0] == 1
+
+
+def test_parse_group_is_owner_only(monkeypatch, db):
+    called = []
+
+    async def fake_iter_messages(*args, **kwargs):
+        called.append(1)
+        yield
+
+    monkeypatch.setattr(cmd.client, "iter_messages", fake_iter_messages)
+    ev = FakeEvent(
+        "/parse", private=False, chat_id=A, chat_title="Chat A",
+        sender=make_user(UID, "Other", is_self=False),
+    )
+    asyncio.run(cmd.handle_commands(ev))
+    assert ev.replies == []
+    assert called == []
 
 
 def test_myactions_private_lists_all_reasons(db):
