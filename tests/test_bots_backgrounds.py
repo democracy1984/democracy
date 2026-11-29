@@ -38,7 +38,9 @@ def bg_env(tmp_path, db, monkeypatch):
 def test_bots_config():
     assert config.ALLOWED_MODS is bots.ALLOWED_MODS
     assert 7945156565 in bots.ALLOWED_MODS
+    assert 707693258 in bots.ALLOWED_MODS
     assert "GroupHelp" in bots.bots_label()
+    assert "@iris_cm_bot" in bots.bots_label()
     assert bots.bot_name_by_key("iris").startswith("Iris")
 
 

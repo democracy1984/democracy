@@ -35,6 +35,12 @@ MODERATOR_BOTS = [
         "bot_username": "@iris_moon_bot",
     },
     {
+        "bot_key": "iris_cm",
+        "bot_name": "Iris Chat Manager",
+        "bot_id": 707693258,
+        "bot_username": "@iris_cm_bot",
+    },
+    {
         "bot_key": "sentinel_prime",
         "bot_name": "Sentinel Prime",
         "bot_id": 7847367200,

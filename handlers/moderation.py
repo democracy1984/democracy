@@ -13,7 +13,7 @@ from services.achievements import check_new_achievements
 from core.client import client
 from config import ALLOWED_MODS, USER_COOLDOWN_SECONDS
 from core.database import backfill_victim_user_id, get_user_stats, lookup_user_by_victim_name, save_action
-from core.helpers import check_and_update_cooldown, get_time_str
+from core.helpers import check_and_update_cooldown, db_timestamp, get_time_str
 from services.identity import sync_user_by_id
 from services.notifications import try_send_pm
 from services.parsing import parse_moderation_message
@@ -92,7 +92,9 @@ async def handle_moderation_message(event):
             victim_name=parsed['victim_name'],
             action_type=parsed['action_type'],
             duration=parsed['duration'],
-            reason=parsed['reason']
+            reason=parsed['reason'],
+            message_id=event.id,
+            timestamp=db_timestamp(getattr(event.message, 'date', None)),
         )
         print(f"[+] {get_time_str()} Сохранен лог от бота (ID: {event.sender_id}) в чате '{chat_title}'. Нарушитель: {parsed['victim_name']}, Время: {parsed['duration']}")
 

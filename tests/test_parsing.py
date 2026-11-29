@@ -50,10 +50,10 @@ def test_thm_chatbot_ban():
 
 
 def test_iris_mute():
-    text = "🔇 Maxim [1997673299] лишается права слова на 1 час"
+    text = "🔇 Maxim [1234567891] лишается права слова на 1 час"
     parsed = parse_moderation_message(Message(text))
     assert parsed["action_type"] == "mute"
-    assert parsed["user_id"] == 1997673299
+    assert parsed["user_id"] == 1234567891
     assert parsed["duration"] == "1 час"
     assert parsed["victim_name"] == "Maxim"
 
@@ -68,24 +68,24 @@ def test_sentinel_prime_ban():
 
 
 def test_grouphelp_ban_with_username():
-    text = "@bxjks67 [7973635085] bannato."
+    text = "@user123 [1234567890] bannato."
     parsed = parse_moderation_message(Message(text))
     assert parsed["action_type"] == "ban"
-    assert parsed["user_id"] == 7973635085
-    assert parsed["username"] == "bxjks67"
-    assert parsed["victim_name"] == "@bxjks67"
+    assert parsed["user_id"] == 1234567890
+    assert parsed["username"] == "user123"
+    assert parsed["victim_name"] == "@user123"
 
 
 def test_grouphelp_ban_without_username():
-    text = "Mario Rossi [7973635085] bannato."
+    text = "Victim Name [1234567890] bannato."
     parsed = parse_moderation_message(Message(text))
     assert parsed["action_type"] == "ban"
-    assert parsed["user_id"] == 7973635085
-    assert parsed["victim_name"] == "Mario Rossi"
+    assert parsed["user_id"] == 1234567890
+    assert parsed["victim_name"] == "Victim Name"
 
 
 def test_grouphelp_mute_with_duration_and_reason():
-    text = "@bxjks67 [7973635085] mutato per 1 ora. Motivo: spam"
+    text = "@user123 [1234567890] mutato per 1 ora. Motivo: spam"
     parsed = parse_moderation_message(Message(text))
     assert parsed["action_type"] == "mute"
     assert parsed["duration"] == "1 ora"
@@ -93,7 +93,7 @@ def test_grouphelp_mute_with_duration_and_reason():
 
 
 def test_grouphelp_silenced():
-    text = "@bxjks67 [7973635085] silenziato per 30 minuti. Causa: flood"
+    text = "@user123 [1234567890] silenziato per 30 minuti. Causa: flood"
     parsed = parse_moderation_message(Message(text))
     assert parsed["action_type"] == "mute"
     assert parsed["duration"] == "30 minuti"
@@ -102,28 +102,28 @@ def test_grouphelp_silenced():
 
 def test_thm_unmute():
     text = (
-        "Пользователь fraudleaker (https://t.me/fraudleak) (id 8363960791) "
-        "был размучен администратором Krass Fyrrsel (id 1005328899)"
+        "Пользователь user (https://t.me/example_user) (id 123456789) "
+        "был размучен администратором Moderator (id 1000000001)"
     )
     parsed = parse_moderation_message(Message(text))
     assert parsed["action_type"] == "unmute"
-    assert parsed["user_id"] == 8363960791
-    assert parsed["username"] == "fraudleak"
-    assert parsed["victim_name"] == "fraudleaker"
+    assert parsed["user_id"] == 123456789
+    assert parsed["username"] == "example_user"
+    assert parsed["victim_name"] == "user"
     assert parsed["duration"] == "—"
 
 
 def test_miss_rose_unmute():
-    parsed = parse_moderation_message(Message("Fine, реля <3 can speak again."))
+    parsed = parse_moderation_message(Message("Fine, user <3 can speak again."))
     assert parsed["action_type"] == "unmute"
-    assert parsed["victim_name"] == "реля <3"
+    assert parsed["victim_name"] == "user <3"
 
 
 def test_grouphelp_unmute():
-    parsed = parse_moderation_message(Message("@bxjks67 [7973635085] smutato."))
+    parsed = parse_moderation_message(Message("@user123 [1234567890] smutato."))
     assert parsed["action_type"] == "unmute"
-    assert parsed["user_id"] == 7973635085
-    assert parsed["username"] == "bxjks67"
+    assert parsed["user_id"] == 1234567890
+    assert parsed["username"] == "user123"
 
 
 def test_english_unmute():
@@ -134,7 +134,7 @@ def test_english_unmute():
 
 def test_slang_russian_mute():
     text = (
-        "псех, узбагойся! Флуд запрещён настройками группы.\n\n"
+        "юзер, узбагойся! Флуд запрещён настройками группы.\n\n"
         "Посиди немного в тишине, подумай."
     )
     parsed = parse_moderation_message(Message(text))
@@ -142,7 +142,7 @@ def test_slang_russian_mute():
         "action_type": "mute",
         "user_id": None,
         "username": None,
-        "victim_name": "псех",
+        "victim_name": "юзер",
         "duration": "немного",
         "reason": "Флуд",
     }
@@ -150,21 +150,72 @@ def test_slang_russian_mute():
 
 def test_slang_russian_mute_with_entity():
     text = (
-        "псех, узбагойся! Флуд запрещён настройками группы.\n\n"
+        "юзер, узбагойся! Флуд запрещён настройками группы.\n\n"
         "Посиди немного в тишине, подумай."
     )
-    parsed = parse_moderation_message(Message(text, [mention_entity(text, "псех", 321)]))
+    parsed = parse_moderation_message(Message(text, [mention_entity(text, "юзер", 321)]))
     assert parsed["action_type"] == "mute"
     assert parsed["user_id"] == 321
-    assert parsed["victim_name"] == "псех"
+    assert parsed["victim_name"] == "юзер"
     assert parsed["reason"] == "Флуд"
+
+
+def test_iris_cm_ban_forever():
+    text = (
+        "🔴 Victim | status | name (https://t.me/victim_user)\u206c "
+        "получает бан навсегда\n"
+        "👮‍ Модератор: Moderator (https://t.me/moderator_user) от @iris_cm_bot"
+    )
+    parsed = parse_moderation_message(Message(text))
+    assert parsed == {
+        "action_type": "ban",
+        "user_id": None,
+        "username": "victim_user",
+        "victim_name": "Victim | status | name",
+        "duration": "permanent",
+        "reason": "Не указана",
+    }
+
+
+def test_iris_cm_mute_with_duration():
+    text = (
+        "🔇 Victim (https://t.me/victim_user) получает мут на 2 часа\n"
+        "👮‍ Модератор: Moderator (https://t.me/moderator_user) от @iris_cm_bot"
+    )
+    parsed = parse_moderation_message(Message(text))
+    assert parsed["action_type"] == "mute"
+    assert parsed["username"] == "victim_user"
+    assert parsed["victim_name"] == "Victim"
+    assert parsed["duration"] == "2 часа"
+
+
+def test_iris_cm_ban_uses_mention_id():
+    text = (
+        "🔴 Victim (https://t.me/victim_user) получает бан навсегда\n"
+        "👮‍ Модератор: Moderator от @iris_cm_bot"
+    )
+    parsed = parse_moderation_message(Message(text, [mention_entity(text, "Victim", 555)]))
+    assert parsed["action_type"] == "ban"
+    assert parsed["user_id"] == 555
+    assert parsed["username"] == "victim_user"
+
+
+def test_iris_cm_ignores_moderator_bot_mention():
+    text = (
+        "🔴 Victim (https://t.me/victim_user) получает бан навсегда\n"
+        "👮‍ Модератор: Moderator от @iris_cm_bot"
+    )
+    parsed = parse_moderation_message(Message(text, [mention(text, "@iris_cm_bot")]))
+    assert parsed["victim_name"] == "Victim"
+    assert parsed["username"] == "victim_user"
+    assert parsed["user_id"] is None
 
 
 def test_negations_are_ignored():
     texts = [
-        "@user [7973635085] sbannato.",
-        "@user [7973635085] non bannato.",
-        "@user [7973635085] non è stato bannato.",
+        "@user [1234567890] sbannato.",
+        "@user [1234567890] non bannato.",
+        "@user [1234567890] non è stato bannato.",
         "User was not banned.",
         "User has not been muted.",
         "Пользователь не был забанен.",

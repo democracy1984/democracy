@@ -12,7 +12,7 @@ from telethon import errors, utils
 from core.client import client
 from config import ALLOWED_MODS
 from core.database import save_batch_actions
-from core.helpers import get_time_str
+from core.helpers import db_timestamp, get_time_str
 from services.parsing import parse_moderation_message
 
 
@@ -49,7 +49,9 @@ async def auto_scrape_history():
                             parsed['victim_name'],
                             parsed['action_type'],
                             parsed['duration'],
-                            parsed['reason']
+                            parsed['reason'],
+                            message.id,
+                            db_timestamp(message.date)
                         ))
                         parsed_count += 1
 
@@ -77,7 +79,9 @@ async def auto_scrape_history():
                                 parsed['victim_name'],
                                 parsed['action_type'],
                                 parsed['duration'],
-                                parsed['reason']
+                                parsed['reason'],
+                                message.id,
+                                db_timestamp(message.date)
                             ))
                             parsed_count += 1
 
