@@ -13,11 +13,8 @@ from telethon import errors
 
 from core import state
 from core.client import client
-from config import PM_DIALOGS_REFRESH_SECONDS
 from core.database import save_pm_intro_sent
 from core.helpers import get_time_str
-
-_pm_dialogs_refreshed_at = 0.0
 
 # Приписка к первому сообщению в новом личном диалоге
 FIRST_PM_PS = (
@@ -27,11 +24,7 @@ FIRST_PM_PS = (
 
 
 async def load_pm_dialogs():
-    """Обновляет список пользователей, с которыми уже есть диалог (не чаще раза в минуту)."""
-    global _pm_dialogs_refreshed_at
-    now = time.time()
-    if now - _pm_dialogs_refreshed_at < PM_DIALOGS_REFRESH_SECONDS:
-        return
+    """Загружает список пользователей, с которыми уже есть диалог (вызывается один раз при старте)."""
     dialog_user_ids = set()
     try:
         async for dialog in client.iter_dialogs():
@@ -42,7 +35,6 @@ async def load_pm_dialogs():
         return
     state.PM_DIALOG_USER_IDS.clear()
     state.PM_DIALOG_USER_IDS.update(dialog_user_ids)
-    _pm_dialogs_refreshed_at = now
     print(f"[*] {get_time_str()} Загружено личных диалогов: {len(state.PM_DIALOG_USER_IDS)}")
 
 
@@ -71,6 +63,31 @@ def _remember_first_message(user_id, intro_sent):
     if intro_sent:
         state.PM_INTRO_SENT.add(user_id)
         save_pm_intro_sent(user_id)
+
+
+async def has_inbound_pm(target_victim) -> bool:
+    """Проверяет, было ли от пользователя хотя бы одно входящее ЛС."""
+    # локально
+    uid = target_victim.id
+    if uid in state.PM_INBOUND_USER_IDS:
+        return True
+    if uid in state.PM_NO_INBOUND_USER_IDS:
+        return False
+
+    if uid not in state.PM_DIALOG_USER_IDS:
+        return False
+
+    try:
+        async for msg in client.iter_messages(target_victim, limit=None):
+            if not getattr(msg, 'out', False) and getattr(msg, 'action', None) is None:
+                state.PM_INBOUND_USER_IDS.add(uid)
+                return True
+    except Exception as e:
+        print(f"[-] Не удалось проверить историю ЛС с {uid}: {e}")
+        return False
+
+    state.PM_NO_INBOUND_USER_IDS.add(uid)
+    return False
 
 
 async def try_send_pm(user_id, username, text, sticker, chat_id=None, reply_to=None):
@@ -106,9 +123,11 @@ async def try_send_pm(user_id, username, text, sticker, chat_id=None, reply_to=N
         print(f"[*] Пользователь {resolved_id} отписался от ЛС-рассылки, пропускаем.")
         return
 
+    if state.NOSPAM and not await has_inbound_pm(target_victim):
+        print(f"[*] [--nospam] Пропуск ЛС для {resolved_id}: не было входящего ЛС.")
+        return
+
     # Есть ли уже диалог: если нет — этим сообщением бот пишет первым
-    if resolved_id not in state.PM_DIALOG_USER_IDS:
-        await load_pm_dialogs()
     first_in_dialog = resolved_id not in state.PM_DIALOG_USER_IDS
 
     # Приписка про отписку — только в самое первое сообщение новому человеку

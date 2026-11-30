@@ -28,6 +28,10 @@ def reset_cooldowns():
     helpers.user_last_action_time.clear()
     state.PM_OPT_OUT.clear()
     state.PM_DIALOG_USER_IDS.clear()
+    state.PM_INBOUND_USER_IDS.clear()
+    state.PM_NO_INBOUND_USER_IDS.clear()
     state.PM_INTRO_SENT.clear()
+    state.NOSPAM = False
     yield
     helpers.user_last_action_time.clear()
+    state.NOSPAM = False

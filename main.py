@@ -6,6 +6,7 @@
 с прежним монолитным main.py.
 """
 
+import argparse
 import asyncio
 import os
 
@@ -14,6 +15,7 @@ from telethon.tl.types import InputStickerSetShortName
 
 from core import state
 from services.backgrounds import ffmpeg_status
+from services.notifications import load_pm_dialogs
 from core.bots import MODS_TO_RESOLVE, bots_label
 from core.client import client
 from config import ALLOWED_MODS, STICKER_PACK_NAME
@@ -55,6 +57,10 @@ async def main():
     state.PM_INTRO_SENT.update(load_pm_intro_sent())
     print(f"[*] Загружено {len(state.PM_INTRO_SENT)} записей о первом ЛС")
 
+    # Загружаем список личных диалогов один раз при старте;
+    # новые диалоги добавляются хендлером handlers/pm_dialogs.py по мере входящих ЛС
+    await load_pm_dialogs()
+
     # Фоновая гифка для Matrix (скачивается один раз)
     await asyncio.to_thread(ensure_matrix_bg)
 
@@ -95,9 +101,23 @@ async def main():
     else:
         print("[*] База данных уже содержит логи. Пропуск исторического скрапинга.")
 
+    if state.NOSPAM:
+        print("[*] Режим --nospam активен: ЛС только при наличии входящего ЛС, без приветственных стикеров и автореакций.")
     print(f"[*] Юзербот запущен и ведет скрытый мультиязычный мониторинг {bots_label()} в реальном времени!")
     await client.run_until_disconnected()
 
 
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Democracy Userbot")
+    parser.add_argument(
+        "--nospam",
+        action="store_true",
+        help="Слать ЛС только при наличии входящего ЛС, отключить приветственные стикеры и автореакции",
+    )
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
+    args = parse_args()
+    state.NOSPAM = args.nospam
     asyncio.run(main())

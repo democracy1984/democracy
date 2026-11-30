@@ -10,6 +10,7 @@ from telethon import events
 from telethon.tl.functions.messages import SendReactionRequest
 from telethon.tl.types import ReactionEmoji
 
+from core import state
 from core.client import client
 from core.helpers import get_time_str
 
@@ -17,7 +18,7 @@ from core.helpers import get_time_str
 @client.on(events.NewMessage)
 async def handle_freedom_reaction(event):
     """Автоматическая реакция 🕊 на любые сообщения, содержащие слово связанное с демократией"""
-    if not event.text:
+    if state.NOSPAM or not event.text:
         return
 
     if re.search(r'свобод[аоуеын]|демократ[аиоуе]|выбор[аоуеыин]|1984', event.text, re.IGNORECASE):
