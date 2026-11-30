@@ -43,8 +43,6 @@ STICKER_PACK_NAME = "KozakDemocracy"
 # --- КУЛДАУН / ЗАДЕРЖКА ДЛЯ ПОЛЬЗОВАТЕЛЕЙ (10 СЕКУНД) ---
 USER_COOLDOWN_SECONDS = 10
 
-# --- ДИАЛОГИ ДЛЯ ОТПРАВКИ В ЛС ---
-PM_DIALOGS_REFRESH_SECONDS = 60
 
 # --- СВОЙ ФОН ДЛЯ /stats ---
 # Право на свой фон: столько мутов + банов нужно набрать

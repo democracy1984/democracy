@@ -120,3 +120,27 @@ def test_regular_chat_action_still_sends(monkeypatch):
 
     asyncio.run(chat_actions.handle_chat_action(Event()))
     assert sent == [-100123456]
+
+
+def test_nospam_disables_greeting_stickers(monkeypatch):
+    sent = []
+
+    async def fake_send_file(entity, file):
+        sent.append(entity)
+
+    monkeypatch.setattr(chat_actions.client, "send_file", fake_send_file)
+    monkeypatch.setattr(state, "EAGLE_STICKER", object())
+    monkeypatch.setattr(state, "NOSPAM", True)
+
+    class Event:
+        new_title = None
+        user_joined = True
+        user_added = False
+        user_id = 777
+        chat_id = -100123456
+
+    asyncio.run(chat_actions.handle_chat_action(Event()))
+    asyncio.run(chat_actions.handle_join_request_approved(
+        update(service_message(types.MessageActionChatJoinedByRequest()))
+    ))
+    assert sent == []

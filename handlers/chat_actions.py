@@ -21,6 +21,8 @@ from core.helpers import check_and_update_cooldown, get_time_str
 
 async def send_greeting_sticker(chat_id):
     """Приветственный орёл (или голубь) в чат."""
+    if state.NOSPAM:
+        return
     try:
         await asyncio.sleep(random.uniform(0.34, 0.8))
         chat_sticker = state.EAGLE_STICKER if state.EAGLE_STICKER else state.PIGEON_STICKER
