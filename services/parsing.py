@@ -71,8 +71,10 @@ def parse_moderation_message(message):
             r'\b(?:получа(?:ет|ют)|получил[аи]?)\s+(бан|мут)\b',
             text_lower,
         )
+        # THM Chatbot: «Мут на 24 часа» / «Мут навсегда»
+        thm_mute = re.search(r'\bмут\s+на\b|\bмут\s+навсегда\b', text_lower)
 
-        if (iris_punish and iris_punish.group(1) == "мут") or any(w in text_lower for w in ["shhh", "quiet now", "помолчи", "заглушен", "мутирован", "тссс", "лишается права слова", "узбагойся", "посиди немного в тишине"]):
+        if (iris_punish and iris_punish.group(1) == "мут") or thm_mute or any(w in text_lower for w in ["shhh", "quiet now", "помолчи", "заглушен", "мутирован", "тссс", "лишается права слова", "узбагойся", "посиди немного в тишине"]):
             action_type = "mute"
         elif re.search(r'\b(?:mutat[oaie]|silenziato|silenziata)\b', text_lower):
             # GroupHelp (итальянский): «@user [id] mutato.»
@@ -85,7 +87,11 @@ def parse_moderation_message(message):
         else:
             return None
 
-    reason_match = re.search(r'(?:Reason|Причина|Motivo|Causa):\s*(.*)', text, re.DOTALL | re.IGNORECASE)
+    reason_match = re.search(
+        r'(?:Reason|Причина|Motivo|Causa):[ \t]*(.*?)[ \t]*(?:\n|$)',
+        text,
+        re.IGNORECASE,
+    )
     if not reason_match:
         # Шуточный русский мут: «Флуд запрещён настройками группы.»
         reason_match = re.search(
@@ -112,6 +118,14 @@ def parse_moderation_message(message):
     )
 
     thm_match = re.search(r'Пользователь\s+(.*?)\s+\(id\s+(\d+)\)', text, re.IGNORECASE)
+    # THM Chatbot: «Кому: Имя (t.me/user) · 1234567890»
+    thm_mute_match = re.search(
+        r'Кому:\s*([^\n]+?)\s*'
+        r'(?:\((?:https?://)?t\.me/([A-Za-z0-9_]{3,32})\)\s*)?'
+        r'[·•]\s*(\d+)\s*(?:\n|$)',
+        text,
+        re.IGNORECASE,
+    )
     if iris_cm_match:
         victim_name = iris_cm_match.group(1).strip()
         victim_username = iris_cm_match.group(2)
@@ -136,6 +150,10 @@ def parse_moderation_message(message):
         if url_match:
             victim_username = url_match.group(1)
         victim_name = re.sub(r'\s*\(https?://t\.me/[^)]+\)\s*', ' ', victim_name).strip()
+    elif thm_mute_match:
+        victim_name = thm_mute_match.group(1).strip()
+        victim_username = thm_mute_match.group(2)
+        victim_id = int(thm_mute_match.group(3))
     elif gh_mention:
         victim_username = gh_mention.group(1)
         victim_id = int(gh_mention.group(2))
