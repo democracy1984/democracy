@@ -49,6 +49,25 @@ def test_thm_chatbot_ban():
     assert parsed["reason"] == "спам"
 
 
+def test_thm_chatbot_mute_with_expiry():
+    text = (
+        "🔇 Мут на 24 часа\n"
+        "Кому: Victim Name Long (https://t.me/victim_user) · 1234567890\n"
+        "Модератор: Moderator\n"
+        "Причина: п2.6\n"
+        "До: 09.12.2026 17:59:51 (UTC+0)"
+    )
+    parsed = parse_moderation_message(Message(text))
+    assert parsed == {
+        "action_type": "mute",
+        "user_id": 1234567890,
+        "username": "victim_user",
+        "victim_name": "Victim Name Long",
+        "duration": "24 часа",
+        "reason": "п2.6",
+    }
+
+
 def test_iris_mute():
     text = "🔇 Maxim [1234567891] лишается права слова на 1 час"
     parsed = parse_moderation_message(Message(text))
