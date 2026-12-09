@@ -27,6 +27,7 @@ def parse_moderation_message(message):
         any(w in text_lower for w in [
             "размучен", "can speak again", "can talk again",
             "was unmuted", "has been unmuted", "unmuted",
+            "мут снят", "снят мут",
         ])
         or bool(re.search(r'\bsmutato\b', text_lower))
     )

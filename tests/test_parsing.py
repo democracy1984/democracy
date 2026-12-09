@@ -132,6 +132,22 @@ def test_thm_unmute():
     assert parsed["duration"] == "—"
 
 
+def test_thm_chatbot_unmute_mute_lifted():
+    text = (
+        "🔊 Мут снят\n"
+        "Кому: 🎀 (https://t.me/victim_user) · 1234567890"
+    )
+    parsed = parse_moderation_message(Message(text))
+    assert parsed == {
+        "action_type": "unmute",
+        "user_id": 1234567890,
+        "username": "victim_user",
+        "victim_name": "🎀",
+        "duration": "—",
+        "reason": "Не указана",
+    }
+
+
 def test_miss_rose_unmute():
     parsed = parse_moderation_message(Message("Fine, user <3 can speak again."))
     assert parsed["action_type"] == "unmute"
