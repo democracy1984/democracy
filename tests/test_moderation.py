@@ -51,6 +51,29 @@ def test_unmute_sends_victory_and_does_not_save(monkeypatch, db):
     assert db.check_db_empty() is True
 
 
+def test_unmute_thm_mute_lifted(monkeypatch, db):
+    sent = []
+
+    async def fake_send_message(entity, text, reply_to=None):
+        sent.append((entity, text, reply_to))
+
+    async def no_sleep(seconds):
+        return None
+
+    monkeypatch.setattr(moderation.client, "send_message", fake_send_message)
+    monkeypatch.setattr(moderation.asyncio, "sleep", no_sleep)
+    monkeypatch.setattr(moderation, "ALLOWED_MODS", [7945156565])
+
+    asyncio.run(moderation.handle_moderation_message(Event(
+        "🔊 Мут снят\n"
+        "Кому: 🎀 (https://t.me/victim_user) · 1234567890"
+    )))
+
+    assert len(sent) == 1
+    assert sent[0][1] in VICTORY_PHRASES
+    assert db.check_db_empty() is True
+
+
 def test_unmute_miss_rose(monkeypatch, db):
     sent = []
 
