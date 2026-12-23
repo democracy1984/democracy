@@ -27,13 +27,6 @@ SESSION_DIR = os.environ.get("DEMOCRACY_SESSION_DIR", "secrets")
 MAIN_SESSION_NAME = "my_account"          # основная сессия юзербота
 SCRAPER_SESSION_NAME = "scraper_session"  # сессия старого отдельного скрапера (может отсутствовать)
 
-# --- ФОНОВАЯ ГИФКА ДЛЯ ПОЛЬЗОВАТЕЛЯ MATRIX ---
-MATRIX_BG_URL = "https://upload-assets.vice.com/files/2016/01/22/145348420030000fps.gif"
-MATRIX_BG_PATH = "matrix_bg.gif"
-# Стабильный ID Matrix (проверка по имени подделывается)
-MATRIX_USER_ID = 5963786103
-MATRIX_USERNAME = "matrixivo"
-
 # Каждый N-й кадр фоновой гифки используется в карточке (ускорение без потери плавности)
 GIF_FRAME_STEP = 2
 
