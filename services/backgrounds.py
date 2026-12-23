@@ -19,7 +19,6 @@ except ImportError:  # пакет опционален: GIF/WEBP работаю�
     imageio_ffmpeg = None
 
 from config import (
-    MATRIX_BG_PATH,
     STATS_BG_ALLOW_VIDEO,
     STATS_BG_DIR,
     STATS_BG_MAX_DIMENSION,
@@ -33,7 +32,6 @@ from core.database import (
     remove_user_background,
     set_user_background,
 )
-from services.matrix_bg import is_matrix_user
 from services.rendering import CARD_STRIP_SIZE, clear_gif_cache, crop_cover
 
 
@@ -70,14 +68,9 @@ def get_user_bg_path(user_id):
 
 
 def resolve_stats_bg(user):
-    """Фон для карточки /stats: пользовательский, иначе матричный, иначе None."""
+    """Фон для карточки /stats: пользовательский (из БД) или None."""
     user_id = getattr(user, 'id', None) if user else None
-    path = get_user_bg_path(user_id)
-    if path:
-        return path
-    if is_matrix_user(user):
-        return MATRIX_BG_PATH
-    return None
+    return get_user_bg_path(user_id)
 
 
 def _frame_duration_ms(image):

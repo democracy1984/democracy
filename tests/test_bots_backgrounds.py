@@ -9,7 +9,6 @@ from telethon.tl.types import User
 import config
 from core import bots
 from services import backgrounds
-from services.matrix_bg import is_matrix_user
 
 
 def user(uid, first="X", username=None):
@@ -42,12 +41,6 @@ def test_bots_config():
     assert "GroupHelp" in bots.bots_label()
     assert "@iris_cm_bot" in bots.bots_label()
     assert bots.bot_name_by_key("iris").startswith("Iris")
-
-
-def test_matrix_identity_is_not_name_based():
-    assert is_matrix_user(user(5963786103, "Whatever")) is True
-    assert is_matrix_user(user(1, "X", "Matrixivo")) is True
-    assert is_matrix_user(user(1, "Matrix", "not_matrix")) is False
 
 
 def test_ffmpeg_status_is_a_string():
@@ -97,11 +90,6 @@ def test_path_containment(bg_env, tmp_path, db):
     assert removed == str(outside)
     assert outside.exists()
     assert db.get_user_background(11) is None
-
-
-def test_matrix_fallback(bg_env):
-    assert bg_env.resolve_stats_bg(user(5963786103, "Whatever")) == bg_env.MATRIX_BG_PATH
-    assert bg_env.resolve_stats_bg(user(1, "Matrix", "not_matrix")) is None
 
 
 def test_invalid_user_id(bg_env, tmp_path):
