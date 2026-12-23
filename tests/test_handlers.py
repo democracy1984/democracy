@@ -37,6 +37,35 @@ def test_help_lists_new_commands():
     assert "/parse" in text
 
 
+def test_command_for_other_bot_is_ignored(monkeypatch):
+    # Issue #8: /top@mercuryu_bot адресован другому боту — молчим
+    monkeypatch.setattr(state, "MY_USERNAME", "democracy1984")
+    ev = FakeEvent("/top@mercuryu_bot", private=False, chat_id=A, chat_title="Chat A")
+    asyncio.run(cmd.handle_commands(ev))
+    assert ev.replies == []
+
+
+def test_command_for_this_bot_with_mention_works(monkeypatch, db):
+    monkeypatch.setattr(state, "MY_USERNAME", "democracy1984")
+    monkeypatch.setattr(top, "resolve_current_names", _no_entities)
+    ev = FakeEvent("/top@democracy1984", sender=make_user(UID, "Me"))
+    asyncio.run(cmd.handle_commands(ev))
+    assert "Наказаний не найдено" in ev.replies[-1]
+
+
+def test_plain_command_without_mention_still_works(db):
+    ev = FakeEvent("/top", sender=make_user(UID, "Me"))
+    asyncio.run(cmd.handle_commands(ev))
+    assert "Наказаний не найдено" in ev.replies[-1]
+
+
+def test_setbg_for_other_bot_is_ignored(monkeypatch):
+    monkeypatch.setattr(state, "MY_USERNAME", "democracy1984")
+    ev = FakeEvent("/setbg@mercuryu_bot", message=FakeMsg())
+    asyncio.run(custom_bg.handle_setbg(ev))
+    assert ev.replies == []
+
+
 BOT = 900
 
 

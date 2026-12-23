@@ -1,4 +1,4 @@
-"""Мелкие общие хелперы: время и кулдаун пользователей."""
+"""Мелкие общие хелперы: разбор команд, время и кулдаун пользователей."""
 
 import time
 from datetime import datetime, timezone
@@ -6,6 +6,25 @@ from datetime import datetime, timezone
 from config import USER_COOLDOWN_SECONDS
 
 user_last_action_time = {}
+
+
+def parse_command(text):
+    """Разбор первого слова сообщения на команду, аргумент и @цель.
+
+    '/top@mercuryu_bot арг' → ('/top', 'арг', 'mercuryu_bot');
+    '/top арг' → ('/top', 'арг', None); пустой текст → (None, '', None).
+    """
+    text = (text or '').strip()
+    if not text:
+        return None, '', None
+    parts = text.split(maxsplit=1)
+    head = parts[0]
+    target = None
+    if '@' in head:
+        head, _, tail = head.partition('@')
+        target = tail.lower() or None
+    arg = parts[1].strip() if len(parts) > 1 else ''
+    return head.lower(), arg, target
 
 
 def check_and_update_cooldown(user_key, cooldown=USER_COOLDOWN_SECONDS):
