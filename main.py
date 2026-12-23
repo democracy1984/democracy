@@ -43,6 +43,13 @@ async def main():
     except OSError:
         pass
 
+    # Свой username — команды '/cmd@имя' выполняем только при совпадении,
+    # адресация другим ботам ('/top@mercuryu_bot') игнорируется
+    me = await client.get_me()
+    state.MY_USERNAME = (getattr(me, 'username', None) or '').lower() or None
+    if state.MY_USERNAME:
+        print(f"[*] Username аккаунта: @{state.MY_USERNAME}")
+
     print(f"[*] {ffmpeg_status()}")
 
     # Инициализируем БД структуру

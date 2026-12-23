@@ -19,26 +19,17 @@ from services.backgrounds import (
     remove_user_bg,
 )
 from core.client import client
+from core import state
 from config import (
     STATS_BG_DIR,
     STATS_BG_MAX_FILE_MB,
     STATS_BG_MIN_ACTIONS,
     STATS_BG_UPLOAD_COOLDOWN_SECONDS,
 )
-from core.helpers import check_and_update_cooldown, get_time_str
+from core.helpers import check_and_update_cooldown, get_time_str, parse_command
 
 # Не больше двух одновременных обработок GIF (Pillow/ffmpeg)
 _PROCESS_SEMAPHORE = asyncio.Semaphore(2)
-
-
-def _parse_command(event):
-    text = (event.text or '').strip()
-    if not text:
-        return None, ''
-    parts = text.split(maxsplit=1)
-    command = parts[0].split('@', 1)[0].lower()
-    arg = parts[1].strip() if len(parts) > 1 else ''
-    return command, arg
 
 
 def _media_document(message):
@@ -61,8 +52,12 @@ def _media_kind(doc):
 
 @client.on(events.NewMessage)
 async def handle_setbg(event):
-    command, arg = _parse_command(event)
+    command, arg, target = parse_command(event.text)
     if command != '/setbg':
+        return
+
+    # «/setbg@чужой_бот» адресован не нам — молчим
+    if target is not None and target != state.MY_USERNAME:
         return
 
     # Как /help: в группах/каналах команда молчит
