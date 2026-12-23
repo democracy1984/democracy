@@ -21,7 +21,7 @@ async def handle_freedom_reaction(event):
     if state.NOSPAM or not event.text:
         return
 
-    if re.search(r'свобод[аоуеын]|демократ[аиоуе]|выбор[аоуеыин]|1984', event.text, re.IGNORECASE):
+    if re.search(r'свобод[аоуеын]|демократ[аиоуе]|выбор[аоуеыин]|1984|2085', event.text, re.IGNORECASE):
         try:
             await client(SendReactionRequest(
                 peer=event.chat_id,
