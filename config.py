@@ -44,7 +44,7 @@ STATS_BG_MIN_ACTIONS = 100
 STATS_BG_DIR = "media/user_bg"
 # Ограничения загружаемого файла
 STATS_BG_MAX_FILE_MB = 8
-STATS_BG_MAX_FRAMES = 60
+STATS_BG_MAX_FRAMES = 240
 STATS_BG_MAX_SOURCE_FRAMES = 2000
 STATS_BG_MAX_DIMENSION = 2048
 # MP4-анимации обрабатываются через ffmpeg; можно выключить для строгой безопасности
