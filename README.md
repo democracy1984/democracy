@@ -77,7 +77,11 @@ ID ботов не дублируются.
 ├── handlers/
 │   ├── chat_actions.py     # входы, заявки, смена названия
 │   ├── moderation.py       # лог действий ботов
-│   ├── commands.py         # /stats /myactions /parse /top /globaltop /progress /help /chats /stopspamming
+│   ├── commands/           # пакет команд:
+│   │   ├── __init__.py     #   диспетчер + /help /chats /stopspamming
+│   │   ├── stats.py        #   /stats /myactions /progress
+│   │   ├── top.py          #   /top /globaltop
+│   │   └── parse.py        #   /parse и поиск чатов
 │   ├── custom_bg.py        # /setbg
 │   ├── pm_dialogs.py       # личные диалоги
 │   └── reactions.py        # реакция 🕊
