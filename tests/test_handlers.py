@@ -7,6 +7,7 @@ from PIL import Image
 
 import handlers.commands as cmd
 import handlers.custom_bg as custom_bg
+from handlers.commands import parse, stats, top
 from core import state
 from services import backgrounds
 from tests.fakes import FakeEvent, FakeMsg, make_user
@@ -57,7 +58,7 @@ def test_parse_private_requires_chat():
 def test_parse_group_imports_and_skips_duplicates(monkeypatch, db):
     text = "Пользователь Иван (id 12345) был забанен. Причина: спам"
     history = [HistoryMessage(42, text)]
-    monkeypatch.setattr(cmd, "ALLOWED_MODS", [BOT])
+    monkeypatch.setattr(parse, "ALLOWED_MODS", [BOT])
     monkeypatch.setattr(cmd, "check_and_update_cooldown", lambda key: False)
 
     async def fake_iter_messages(entity, from_user=None, limit=None):
@@ -88,7 +89,7 @@ def test_parse_backfills_legacy_rows(monkeypatch, db):
     text = "Пользователь Иван (id 12345) был забанен. Причина: спам"
     db.save_action(A, "Chat A", 12345, None, "Иван", "ban", "permanent", "спам")
     history = [HistoryMessage(42, text)]
-    monkeypatch.setattr(cmd, "ALLOWED_MODS", [BOT])
+    monkeypatch.setattr(parse, "ALLOWED_MODS", [BOT])
     monkeypatch.setattr(cmd, "check_and_update_cooldown", lambda key: False)
 
     async def fake_iter_messages(entity, from_user=None, limit=None):
@@ -111,7 +112,7 @@ def test_parse_backfills_legacy_rows(monkeypatch, db):
 def test_parse_private_by_chat_name(monkeypatch, db):
     text = "Пользователь Иван (id 12345) был забанен. Причина: спам"
     history = [HistoryMessage(42, text)]
-    monkeypatch.setattr(cmd, "ALLOWED_MODS", [BOT])
+    monkeypatch.setattr(parse, "ALLOWED_MODS", [BOT])
 
     async def fake_chats():
         return [{"id": A, "title": "Chat A", "username": None}]
@@ -124,8 +125,8 @@ def test_parse_private_by_chat_name(monkeypatch, db):
             if from_user is None or msg.sender_id == from_user:
                 yield msg
 
-    monkeypatch.setattr(cmd, "get_account_chats", fake_chats)
-    monkeypatch.setattr(cmd, "get_chats_summary", lambda: [])
+    monkeypatch.setattr(parse, "get_account_chats", fake_chats)
+    monkeypatch.setattr(parse, "get_chats_summary", lambda: [])
     monkeypatch.setattr(cmd.client, "get_entity", fake_get_entity)
     monkeypatch.setattr(cmd.client, "iter_messages", fake_iter_messages)
 
@@ -192,7 +193,7 @@ def test_top_private_uses_groups_where_user_was_punished(monkeypatch, db):
         (B, "Chat B", UID, None, "Me", "ban", "permanent", "x"),
         (C, "Chat C", 101, None, "Other", "mute", "1h", "x"),
     ])
-    monkeypatch.setattr(cmd, "resolve_current_names", _no_entities)
+    monkeypatch.setattr(top, "resolve_current_names", _no_entities)
     ev = FakeEvent("/top", sender=make_user(UID, "Me"))
     asyncio.run(cmd.handle_commands(ev))
 
@@ -211,8 +212,8 @@ def test_top_group_renders_chat_card(monkeypatch, db):
         captured.update(kwargs)
         return io.BytesIO(b"GIF89a")
 
-    monkeypatch.setattr(cmd, "resolve_current_names", _no_entities)
-    monkeypatch.setattr(cmd, "render_telegram_bubble", fake_render)
+    monkeypatch.setattr(top, "resolve_current_names", _no_entities)
+    monkeypatch.setattr(top, "render_telegram_bubble", fake_render)
     monkeypatch.setattr(cmd.client, "send_file", _send_file)
 
     ev = FakeEvent("/top", private=False, chat_id=A, chat_title="Chat A")
@@ -224,12 +225,12 @@ def test_top_group_renders_chat_card(monkeypatch, db):
 
 def test_top_by_query(monkeypatch, db):
     db.save_action(A, "Chat A", 1, None, "User", "mute", "1h", "spam")
-    monkeypatch.setattr(cmd, "resolve_current_names", _no_entities)
+    monkeypatch.setattr(top, "resolve_current_names", _no_entities)
 
     async def fake_chats():
         return [{"id": A, "title": "Chat A", "username": None}]
 
-    monkeypatch.setattr(cmd, "get_account_chats", fake_chats)
+    monkeypatch.setattr(top, "get_account_chats", fake_chats)
     ev = FakeEvent("/top Chat A")
     asyncio.run(cmd.handle_commands(ev))
     text = ev.replies[-1]
@@ -253,7 +254,7 @@ def test_stats_uses_custom_background(monkeypatch, tmp_path, db):
         captured["strip_gif_path"] = kwargs.get("strip_gif_path")
         return io.BytesIO(b"GIF89a")
 
-    monkeypatch.setattr(cmd, "render_telegram_bubble", fake_render)
+    monkeypatch.setattr(stats, "render_telegram_bubble", fake_render)
     monkeypatch.setattr(cmd.client, "send_file", _send_file)
 
     ev = FakeEvent("/stats", private=False, chat_id=A, chat_title="Chat A",
