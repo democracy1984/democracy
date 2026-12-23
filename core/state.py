@@ -24,5 +24,10 @@ PM_INTRO_SENT: set = set()
 # Режим --nospam: ЛС только при наличии входящего ЛС, без приветственных стикеров и автореакций
 NOSPAM = False
 
+# username этого аккаунта в нижнем регистре (задаётся при старте в main.py).
+# Команда с @username ('/top@имя') выполняется только если имя совпадает —
+# адресация другим ботам ('/top@mercuryu_bot') игнорируется
+MY_USERNAME = None
+
 EAGLE_STICKER = None
 PIGEON_STICKER = None

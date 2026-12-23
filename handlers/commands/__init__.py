@@ -14,7 +14,7 @@ from config import STATS_BG_MIN_ACTIONS, USER_COOLDOWN_SECONDS
 from core import state
 from core.client import client
 from core.database import remove_pm_opt_out, save_pm_opt_out
-from core.helpers import check_and_update_cooldown
+from core.helpers import check_and_update_cooldown, parse_command
 
 from . import parse, stats, top
 
@@ -99,8 +99,12 @@ async def handle_commands(event):
     if not event.text:
         return
 
-    parts = event.text.strip().split(maxsplit=1)
-    command = parts[0].split('@', 1)[0].lower()
+    command, arg, target = parse_command(event.text)
+    if command is None:
+        return
+    # «/top@mercuryu_bot» адресован другому боту — молчим
+    if target is not None and target != state.MY_USERNAME:
+        return
     entry = COMMANDS.get(command)
     if entry is None:
         return
@@ -121,5 +125,4 @@ async def handle_commands(event):
         print(f"[*] Пропуск команды от пользователя {user_key} (кулдаун {USER_COOLDOWN_SECONDS} сек)")
         return
 
-    arg = parts[1].strip() if len(parts) > 1 else ''
     await handler(event, sender, arg)
