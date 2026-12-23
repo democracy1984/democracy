@@ -49,6 +49,40 @@ def test_thm_chatbot_ban():
     assert parsed["reason"] == "спам"
 
 
+def test_thm_chatbot_ban_hammer():
+    text = (
+        "🔨 Бан\n"
+        "Кому: Morkov · 8429480444\n"
+        "Причина: попросил себя забанить"
+    )
+    parsed = parse_moderation_message(Message(text))
+    assert parsed == {
+        "action_type": "ban",
+        "user_id": 8429480444,
+        "username": None,
+        "victim_name": "Morkov",
+        "duration": "permanent",
+        "reason": "попросил себя забанить",
+    }
+
+
+def test_thm_chatbot_ban_hammer_with_username():
+    text = (
+        "🔨 Бан навсегда\n"
+        "Кому: Victim Name (https://t.me/victim_user) · 1234567890\n"
+        "Причина: п2.6"
+    )
+    parsed = parse_moderation_message(Message(text))
+    assert parsed == {
+        "action_type": "ban",
+        "user_id": 1234567890,
+        "username": "victim_user",
+        "victim_name": "Victim Name",
+        "duration": "permanent",
+        "reason": "п2.6",
+    }
+
+
 def test_thm_chatbot_mute_with_expiry():
     text = (
         "🔇 Мут на 24 часа\n"
