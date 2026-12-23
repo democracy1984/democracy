@@ -22,6 +22,7 @@ from config import (
     STATS_BG_ALLOW_VIDEO,
     STATS_BG_DIR,
     STATS_BG_MAX_DIMENSION,
+    STATS_BG_VIDEO_FPS,
     STATS_BG_MAX_FILE_MB,
     STATS_BG_MAX_FRAMES,
     STATS_BG_MAX_SOURCE_FRAMES,
@@ -231,7 +232,7 @@ def _convert_video_to_gif(source_path, dest_path):
         '-t', '8',
         '-threads', '1',
         '-an',
-        '-vf', "fps=10,scale='min(602,iw)':-2:flags=lanczos",
+        '-vf', f"fps={STATS_BG_VIDEO_FPS},scale='min(602,iw)':-2:flags=lanczos",
         '-loop', '0', '-f', 'gif', dest_path,
     ]
     # Ограничиваем ресурсы дочернего ffmpeg (Linux; prlimit из util-linux)
