@@ -74,13 +74,22 @@ def parse_moderation_message(message):
         )
         # THM Chatbot: «Мут на 24 часа» / «Мут навсегда»
         thm_mute = re.search(r'\bмут\s+на\b|\bмут\s+навсегда\b', text_lower)
+        # THM Chatbot (бан):
+        # 🔨 Бан
+        # Кому: username · id
+        # Причина: reason
+        thm_ban = re.search(
+            r'^\s*[^\w\n]*\s*бан(?:\s+(?:навсегда|на\s+[^\n]+))?\s*$',
+            text_lower,
+            re.MULTILINE,
+        )
 
         if (iris_punish and iris_punish.group(1) == "мут") or thm_mute or any(w in text_lower for w in ["shhh", "quiet now", "помолчи", "заглушен", "мутирован", "тссс", "лишается права слова", "узбагойся", "посиди немного в тишине"]):
             action_type = "mute"
         elif re.search(r'\b(?:mutat[oaie]|silenziato|silenziata)\b', text_lower):
             # GroupHelp (итальянский): «@user [id] mutato.»
             action_type = "mute"
-        elif (iris_punish and iris_punish.group(1) == "бан") or any(w in text_lower for w in ["bites the dust", "укусил пыль", "забанен", "banned", "заблокирован"]):
+        elif (iris_punish and iris_punish.group(1) == "бан") or thm_ban or any(w in text_lower for w in ["bites the dust", "укусил пыль", "забанен", "banned", "заблокирован"]):
             action_type = "ban"
         elif re.search(r'\b(?:bannat[oaie])\b', text_lower):
             # GroupHelp (итальянский): «@user [id] bannato.»
