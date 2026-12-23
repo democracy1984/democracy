@@ -26,7 +26,6 @@ from config import (
     STATS_BG_UPLOAD_COOLDOWN_SECONDS,
 )
 from core.helpers import check_and_update_cooldown, get_time_str
-from services.matrix_bg import is_matrix_user
 
 # Не больше двух одновременных обработок GIF (Pillow/ffmpeg)
 _PROCESS_SEMAPHORE = asyncio.Semaphore(2)
@@ -75,7 +74,7 @@ async def handle_setbg(event):
         return
 
     total = get_actions_count(sender.id)
-    if total < STATS_BG_MIN_ACTIONS and not is_matrix_user(sender):
+    if total < STATS_BG_MIN_ACTIONS:
         left = STATS_BG_MIN_ACTIONS - total
         await event.reply(
             f"📊 У тебя {total} наказаний (муты + баны). "

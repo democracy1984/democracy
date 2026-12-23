@@ -21,7 +21,6 @@ from core.client import client
 from config import ALLOWED_MODS, STICKER_PACK_NAME
 from core.database import check_db_empty, init_db, load_pm_intro_sent, load_pm_opt_out
 from core.helpers import get_time_str
-from services.matrix_bg import ensure_matrix_bg
 from services.scraping import auto_scrape_history
 
 # Импорт хендлеров регистрирует их на клиенте.
@@ -60,9 +59,6 @@ async def main():
     # Загружаем список личных диалогов один раз при старте;
     # новые диалоги добавляются хендлером handlers/pm_dialogs.py по мере входящих ЛС
     await load_pm_dialogs()
-
-    # Фоновая гифка для Matrix (скачивается один раз)
-    await asyncio.to_thread(ensure_matrix_bg)
 
     # Динамически резолвим ID ботов из core/bots.py (например, MissRose),
     # у которых в конфиге задан только username
