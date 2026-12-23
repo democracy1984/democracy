@@ -112,9 +112,11 @@ def test_video_conversion(bg_env, tmp_path):
         pytest.skip("ffmpeg недоступен")
     source = tmp_path / "src.mp4"
     try:
+        # testsrc2 анимирует весь кадр: в полосе-кропе карточки кадры различаются
+        # (у testsrc движутся только часы в углу, и optimize схлопывает полосу)
         subprocess.run([
-            ffmpeg, "-y", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10",
-            "-t", "1", "-pix_fmt", "yuv420p", str(source),
+            ffmpeg, "-y", "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30",
+            "-t", "2", "-pix_fmt", "yuv420p", str(source),
         ], check=True, capture_output=True, timeout=30)
     except Exception:
         pytest.skip("не удалось создать тестовое видео")
@@ -123,3 +125,5 @@ def test_video_conversion(bg_env, tmp_path):
     assert os.path.isfile(path)
     assert frames >= 1
     assert Image.open(path).size == bg_env.CARD_STRIP_SIZE
+    # fps=30 в конвертации: 2 с источника → ~60 кадров, иначе слайд-шоу
+    assert frames >= 50, f"конвертация съела кадры: {frames} вместо ~60"
