@@ -102,7 +102,7 @@ async def handle_commands(event):
     command, arg, target = parse_command(event.text)
     if command is None:
         return
-    # «/top@mercuryu_bot» адресован другому боту — молчим
+    # «/top@чужой_бот» адресован другому боту — молчим
     if target is not None and target != state.MY_USERNAME:
         return
     entry = COMMANDS.get(command)

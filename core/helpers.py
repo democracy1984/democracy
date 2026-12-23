@@ -11,7 +11,7 @@ user_last_action_time = {}
 def parse_command(text):
     """Разбор первого слова сообщения на команду, аргумент и @цель.
 
-    '/top@mercuryu_bot арг' → ('/top', 'арг', 'mercuryu_bot');
+    '/top@чужой_бот арг' → ('/top', 'арг', 'чужой_бот');
     '/top арг' → ('/top', 'арг', None); пустой текст → (None, '', None).
     """
     text = (text or '').strip()

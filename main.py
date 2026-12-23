@@ -44,7 +44,7 @@ async def main():
         pass
 
     # Свой username — команды '/cmd@имя' выполняем только при совпадении,
-    # адресация другим ботам ('/top@mercuryu_bot') игнорируется
+    # адресация другим ботам ('/top@чужой_бот') игнорируется
     me = await client.get_me()
     state.MY_USERNAME = (getattr(me, 'username', None) or '').lower() or None
     if state.MY_USERNAME:

@@ -38,9 +38,9 @@ def test_help_lists_new_commands():
 
 
 def test_command_for_other_bot_is_ignored(monkeypatch):
-    # Issue #8: /top@mercuryu_bot адресован другому боту — молчим
+    # Issue #8: /top@чужой_бот адресован другому боту — молчим
     monkeypatch.setattr(state, "MY_USERNAME", "democracy1984")
-    ev = FakeEvent("/top@mercuryu_bot", private=False, chat_id=A, chat_title="Chat A")
+    ev = FakeEvent("/top@чужой_бот", private=False, chat_id=A, chat_title="Chat A")
     asyncio.run(cmd.handle_commands(ev))
     assert ev.replies == []
 
@@ -61,7 +61,7 @@ def test_plain_command_without_mention_still_works(db):
 
 def test_setbg_for_other_bot_is_ignored(monkeypatch):
     monkeypatch.setattr(state, "MY_USERNAME", "democracy1984")
-    ev = FakeEvent("/setbg@mercuryu_bot", message=FakeMsg())
+    ev = FakeEvent("/setbg@чужой_бот", message=FakeMsg())
     asyncio.run(custom_bg.handle_setbg(ev))
     assert ev.replies == []
 
