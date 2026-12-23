@@ -124,11 +124,24 @@ async def handle_setbg(event):
     os.close(fd)
     downloaded_path = None
 
+    # Обработка (скачивание + ffmpeg/Pillow) занимает несколько секунд —
+    # предупреждаем сразу, а по готовности убираем промежуточное сообщение
+    status = await event.reply("⏳ Принял файл, обрабатываю фон…")
+
+    async def finish(text):
+        delete = getattr(status, 'delete', None)
+        if delete:
+            try:
+                await delete()
+            except Exception:
+                pass
+        await event.reply(text)
+
     try:
         downloaded_path = await message.download_media(file=tmp_path)
         if not downloaded_path:
             print(f"[-] /setbg {sender.id}: download_media вернул None")
-            await event.reply("❌ Не удалось скачать файл. Попробуй ещё раз.")
+            await finish("❌ Не удалось скачать файл. Попробуй ещё раз.")
             return
 
         try:
@@ -139,14 +152,14 @@ async def handle_setbg(event):
             commit_user_bg(sender.id, dest_path)
         except BackgroundError as e:
             print(f"[-] /setbg {sender.id}: {e}")
-            await event.reply(f"❌ {e}")
+            await finish(f"❌ {e}")
             return
         except Exception as e:
             print(f"[-] Ошибка сохранения фона {sender.id}: {e}")
-            await event.reply("❌ Не удалось обработать GIF.")
+            await finish("❌ Не удалось обработать GIF.")
             return
 
-        await event.reply(
+        await finish(
             f"✅ Фон принят! Он будет на твоих карточках /stats в чатах.\n"
             f"Кадров: {frames}. Убрать: /setbg off"
         )

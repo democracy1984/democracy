@@ -319,6 +319,7 @@ def test_setbg_success(monkeypatch, tmp_path, db):
     asyncio.run(custom_bg.handle_setbg(ev))
 
     assert "Фон принят" in ev.replies[-1]
+    assert any("обрабатываю" in r for r in ev.replies)  # промежуточный статус
     path = db.get_user_background(UID)
     assert path and os.path.exists(path)
     assert Image.open(path).size == backgrounds.CARD_STRIP_SIZE
