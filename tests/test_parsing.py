@@ -280,6 +280,48 @@ def test_iris_cm_ignores_moderator_bot_mention():
     assert parsed["user_id"] is None
 
 
+def test_iris_dp_unban():
+    """Iris DP: «Пользователь … разбанен. Теперь его можно добавить в чат»."""
+    text = (
+        "✅ Пользователь RottenFruits (https://t.me/n3xtstep) разбанен. "
+        "Теперь его можно добавить в чат от @iris_dp_bot (5226378684)"
+    )
+    parsed = parse_moderation_message(Message(text))
+    assert parsed == {
+        "action_type": "unmute",
+        "user_id": None,
+        "username": "n3xtstep",
+        "victim_name": "RottenFruits",
+        "duration": "—",
+        "reason": "Не указана",
+    }
+
+
+def test_iris_dp_ban_forever_with_invisible_char():
+    """Iris DP: бан навсегда с невидимым U+206C после ссылки жертвы."""
+    text = (
+        "🔴 RottenFruits (https://t.me/n3xtstep)\u206c получает бан навсегда\n"
+        "👺 Модератор: I'm Norton (https://t.me/nortonqq) от @iris_dp_bot"
+    )
+    parsed = parse_moderation_message(Message(text))
+    assert parsed == {
+        "action_type": "ban",
+        "user_id": None,
+        "username": "n3xtstep",
+        "victim_name": "RottenFruits",
+        "duration": "permanent",
+        "reason": "Не указана",
+    }
+
+
+def test_unbanned_english():
+    """Английский аналог: «User … unbanned» тоже размут-событие."""
+    text = "✅ User SomeUser (https://t.me/some_user) unbanned. Now they can be added to the chat"
+    parsed = parse_moderation_message(Message(text))
+    assert parsed["action_type"] == "unmute"
+    assert parsed["username"] == "some_user"
+
+
 def test_negations_are_ignored():
     texts = [
         "@user [1234567890] sbannato.",

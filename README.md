@@ -40,6 +40,7 @@
 | **THM Chatbot** | Известный ID `7945156565` задан в `core/bots.py` (`bot_id`), попадает в `ALLOWED_MODS` сразу; форматы «Пользователь … (id …) был забанен», «🔇 Мут на …» и «🔨 Бан / Кому: Имя · ID» поддержаны в `services/parsing.py` |
 | **Iris** (`@iris_moon_bot`) | ID `5434504334` задан в `core/bots.py`, мут-формат «лишается права слова» поддержан в `services/parsing.py` |
 | **Iris Chat Manager** (`@iris_cm_bot`) | ID `707693258` задан в `core/bots.py`, формат «… (t.me/username) получает бан/мут» поддержан в `services/parsing.py` |
+| **Iris DP** (`@iris_dp_bot`) | ID `5226378684` задан в `core/bots.py`, формат «… (t.me/username) получает бан навсегда» и разбан «Пользователь … разбанен. Теперь его можно добавить в чат» поддержаны в `services/parsing.py` |
 | **Sentinel Prime** (`@SentinelPrime_bot`) | ID `7847367200` задан в `core/bots.py`, баны вида «Пользователь @user не справился и был забанен» поддержаны |
 | **OrgRobot** (`@orgrobot`) | ID `787057350` задан в `core/bots.py`; сам бот в чат обычно пишет только служебные сообщения (проверка прав, приветствие), они отфильтровываются |
 | **GroupHelp** (`@GroupHelpBot`) | ID `162726413` задан в `core/bots.py`, итальянский формат «@user [ID] bannato.» / «mutato» поддержан в `services/parsing.py` |

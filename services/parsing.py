@@ -25,7 +25,7 @@ def parse_moderation_message(message):
     # Размут — отдельное событие: его нельзя отбрасывать негационным фильтром
     is_unmute = (
         any(w in text_lower for w in [
-            "размучен", "can speak again", "can talk again",
+            "размучен", "разбанен", "unbanned", "can speak again", "can talk again",
             "was unmuted", "has been unmuted", "unmuted",
             "мут снят", "снят мут",
         ])
@@ -128,6 +128,14 @@ def parse_moderation_message(message):
     )
 
     thm_match = re.search(r'Пользователь\s+(.*?)\s+\(id\s+(\d+)\)', text, re.IGNORECASE)
+    # Iris DP: «Пользователь <имя> (t.me/user) разбанен. Теперь его можно
+    # добавить в чат» — имя и username до «разбанен»
+    unban_match = re.search(
+        r'(?:Пользователь|User)\s+(.+?)\s+\((?:https?://)?t\.me/([A-Za-z0-9_]{3,32})\)\s+'
+        r'(?:разбанен|unbanned)\b',
+        text,
+        re.IGNORECASE,
+    )
     # THM Chatbot: «Кому: Имя (t.me/user) · 1234567890»
     thm_mute_match = re.search(
         r'Кому:\s*([^\n]+?)\s*'
@@ -160,6 +168,9 @@ def parse_moderation_message(message):
         if url_match:
             victim_username = url_match.group(1)
         victim_name = re.sub(r'\s*\(https?://t\.me/[^)]+\)\s*', ' ', victim_name).strip()
+    elif unban_match:
+        victim_name = unban_match.group(1).strip()
+        victim_username = unban_match.group(2)
     elif thm_mute_match:
         victim_name = thm_mute_match.group(1).strip()
         victim_username = thm_mute_match.group(2)
