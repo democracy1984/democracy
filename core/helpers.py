@@ -63,3 +63,30 @@ def db_timestamp(moment):
     if moment.tzinfo is not None:
         moment = moment.astimezone(timezone.utc).replace(tzinfo=None)
     return moment.strftime('%Y-%m-%d %H:%M:%S')
+
+
+def merge_chat_stats(chats, summary):
+    """Добавляет к чатам аккаунта счётчики из БД и добирает чаты, которых нет в диалогах."""
+    stats = {row[0]: row for row in summary}
+    merged = []
+    for chat in chats:
+        row = stats.pop(chat['id'], None)
+        merged.append({
+            'id': chat['id'],
+            'title': chat['title'] or (row[1] if row else '—'),
+            'username': chat.get('username'),
+            'total': row[2] if row else 0,
+            'mutes': row[3] if row else 0,
+            'bans': row[4] if row else 0,
+        })
+    for chat_id, title, total, mutes, bans in stats.values():
+        merged.append({
+            'id': chat_id,
+            'title': title or '—',
+            'username': None,
+            'total': total,
+            'mutes': mutes,
+            'bans': bans,
+        })
+    merged.sort(key=lambda chat: chat['total'], reverse=True)
+    return merged

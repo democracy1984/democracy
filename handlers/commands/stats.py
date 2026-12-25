@@ -30,6 +30,14 @@ def format_punishment_date(timestamp):
     return moment.astimezone().strftime('%d.%m.%Y')
 
 
+def merge_chat_counts(chats):
+    """Склейка строк (чат, счётчик) по одинаковым названиям, отсортировано по убыванию."""
+    counts = defaultdict(int)
+    for chat_name, cnt in chats:
+        counts[(chat_name or "Неизвестный чат").strip()] += cnt
+    return sorted(counts.items(), key=lambda item: item[1], reverse=True)
+
+
 async def stats_command(event, sender, arg):
     """Команда /stats: своя статистика или статистика автора ответа."""
     # Если /stats отправлен как ответ на чужое сообщение — статистика автора ответа
@@ -63,13 +71,8 @@ async def stats_command(event, sender, arg):
                 f"<i>Нарушений в базе нет.</i>"
             )
         else:
-            merged_chats = defaultdict(int)
-            for chat_name, cnt in chats:
-                normalized_chat_name = (chat_name or "Неизвестный чат").strip()
-                merged_chats[normalized_chat_name] += cnt
-
             chats_list = ""
-            for chat_name, cnt in sorted(merged_chats.items(), key=lambda item: item[1], reverse=True):
+            for chat_name, cnt in merge_chat_counts(chats):
                 chats_list += f"• {html.escape(chat_name)}: <code>{cnt}</code> раз(а)\n"
 
             reasons_list = ""
@@ -93,14 +96,9 @@ async def stats_command(event, sender, arg):
             ], strip_gif_path=stats_bg,
                strip_heading=f'Статистика для {display_name}')
         else:
-            merged_chats = defaultdict(int)
-            for chat_name, cnt in chats:
-                normalized_chat_name = (chat_name or "Неизвестный чат").strip()
-                merged_chats[normalized_chat_name] += cnt
-
             chat_lines = [
                 f'{chat_name}: {cnt} раз(а)'
-                for chat_name, cnt in sorted(merged_chats.items(), key=lambda item: item[1], reverse=True)
+                for chat_name, cnt in merge_chat_counts(chats)
             ]
             reason_lines = [f'{reason}: {cnt} раз(а)' for reason, cnt in reasons]
             img_bio = render_telegram_bubble('Статистика', [

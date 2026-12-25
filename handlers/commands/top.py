@@ -15,11 +15,11 @@ from core.database import (
     get_global_top,
     get_user_chat_ids,
 )
-from core.helpers import get_time_str
+from core.helpers import get_time_str, merge_chat_stats
 from services.identity import build_display_name, sync_target_identity
 from services.rendering import render_telegram_bubble
 
-from handlers.commands.parse import get_account_chats, match_chat, merge_chat_stats
+from handlers.commands.parse import get_account_chats, match_chat
 
 
 async def resolve_current_names(user_ids):

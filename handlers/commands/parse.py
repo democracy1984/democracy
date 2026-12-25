@@ -2,8 +2,9 @@
 
 /parse тяжёлая команда и меняет БД — вызывается только владельцем
 аккаунта (проверка в диспетчере handlers/commands/__init__.py).
-Помощники поиска чатов (get_account_chats, merge_chat_stats, match_chat)
-используются также командой /top в handlers/commands/top.py.
+Помощники поиска чатов (get_account_chats, match_chat) используются
+также командой /top в handlers/commands/top.py; merge_chat_stats
+живёт в core/helpers.py.
 """
 
 import asyncio
@@ -14,7 +15,7 @@ from telethon import errors
 from config import ALLOWED_MODS
 from core.client import client
 from core.database import claim_legacy_action, get_chats_summary, save_batch_actions
-from core.helpers import db_timestamp, get_time_str
+from core.helpers import db_timestamp, get_time_str, merge_chat_stats
 from services.parsing import parse_moderation_message
 
 
@@ -32,33 +33,6 @@ async def get_account_chats():
     except Exception as e:
         print(f"[-] Не удалось получить список чатов аккаунта: {e}")
     return chats
-
-
-def merge_chat_stats(chats, summary):
-    """Добавляет к чатам аккаунта счётчики из БД и добирает чаты, которых нет в диалогах."""
-    stats = {row[0]: row for row in summary}
-    merged = []
-    for chat in chats:
-        row = stats.pop(chat['id'], None)
-        merged.append({
-            'id': chat['id'],
-            'title': chat['title'] or (row[1] if row else '—'),
-            'username': chat.get('username'),
-            'total': row[2] if row else 0,
-            'mutes': row[3] if row else 0,
-            'bans': row[4] if row else 0,
-        })
-    for chat_id, title, total, mutes, bans in stats.values():
-        merged.append({
-            'id': chat_id,
-            'title': title or '—',
-            'username': None,
-            'total': total,
-            'mutes': mutes,
-            'bans': bans,
-        })
-    merged.sort(key=lambda chat: chat['total'], reverse=True)
-    return merged
 
 
 def match_chat(chats, query):
