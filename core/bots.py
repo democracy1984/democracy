@@ -41,6 +41,12 @@ MODERATOR_BOTS = [
         "bot_username": "@iris_cm_bot",
     },
     {
+        "bot_key": "iris_dp",
+        "bot_name": "Iris DP",
+        "bot_id": 5226378684,
+        "bot_username": "@iris_dp_bot",
+    },
+    {
         "bot_key": "sentinel_prime",
         "bot_name": "Sentinel Prime",
         "bot_id": 7847367200,
