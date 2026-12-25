@@ -52,7 +52,7 @@ async def stats_command(event, sender, arg):
     sync_target_identity(target)
 
     mutes, bans, chats, reasons = get_user_stats(target_id, target_username)
-    stats_bg = resolve_stats_bg(target)
+    stats_bg = resolve_stats_bg(target) or resolve_stats_bg(sender)
 
     if event.is_private:
         display_name_esc = html.escape(display_name)

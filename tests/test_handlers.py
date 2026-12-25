@@ -292,6 +292,38 @@ def test_stats_uses_custom_background(monkeypatch, tmp_path, db):
     assert captured["strip_gif_path"] == path
 
 
+def test_stats_reply_falls_back_to_sender_bg(monkeypatch, tmp_path, db):
+    """Ответ на чужое сообщение: у цели нет фона — берётся фон отправителя."""
+    monkeypatch.setattr(backgrounds, "STATS_BG_DIR", str(tmp_path / "bg"))
+
+    src = tmp_path / "src.gif"
+    frames = [Image.new("RGB", (80, 50), (30, 20, 100)) for _ in range(2)]
+    frames[0].save(src, save_all=True, append_images=frames[1:], duration=80, loop=0)
+    path, _ = backgrounds.save_user_bg(UID, str(src))
+
+    other = make_user(200, "Other")
+
+    class FakeReply:
+        sender_id = other.id
+
+        async def get_sender(self):
+            return other
+
+    captured = {}
+
+    def fake_render(title, sections, **kwargs):
+        captured["strip_gif_path"] = kwargs.get("strip_gif_path")
+        return io.BytesIO(b"GIF89a")
+
+    monkeypatch.setattr(stats, "render_telegram_bubble", fake_render)
+    monkeypatch.setattr(cmd.client, "send_file", _send_file)
+
+    ev = FakeEvent("/stats", private=False, chat_id=A, chat_title="Chat A",
+                   sender=make_user(UID, "Me"), reply=FakeReply())
+    asyncio.run(cmd.handle_commands(ev))
+    assert captured["strip_gif_path"] == path
+
+
 def test_setbg_group_is_silent():
     ev = FakeEvent("/setbg", private=False, message=FakeMsg())
     asyncio.run(custom_bg.handle_setbg(ev))
